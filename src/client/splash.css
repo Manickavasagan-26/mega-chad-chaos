@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #10201a;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.splash {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/splash-bg.png') center bottom / cover no-repeat;
+  image-rendering: pixelated;
+  animation: drift 40s linear infinite alternate;
+}
+
+.ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: url('/assets/env/least-jungle/block.png') repeat-x left top / 56px 56px;
+  image-rendering: pixelated;
+}
+
+.chad,
+.tentacle {
+  position: absolute;
+  bottom: 48px;
+  image-rendering: pixelated;
+}
+
+.chad {
+  left: 8%;
+  width: 160px;
+  height: 160px;
+  background: url('/assets/chad/idle.png') 0 0 / 640px 160px no-repeat;
+  animation: idle 0.66s steps(4) infinite;
+  transform-origin: bottom center;
+  transform: scale(1.2);
+}
+
+.tentacle {
+  right: 4%;
+  width: 256px;
+  height: 192px;
+  bottom: 52px;
+  background: url('/assets/enemies/tentacle-alien-idle.png') 0 0 / 2048px 192px no-repeat;
+  animation: tent 1.6s steps(8) infinite, shiver 0.12s linear infinite;
+}
+
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(92%, 560px);
+  text-align: center;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: clamp(22px, 7vw, 44px);
+  color: #ffd34a;
+  text-shadow:
+    -4px 0 #1b1f1d, 4px 0 #1b1f1d, 0 -4px #1b1f1d, 0 4px #1b1f1d,
+    6px 6px 0 #7a3b00;
+  animation: bob 1.4s ease-in-out infinite;
+}
+
+.title .hot {
+  color: #ff6a3d;
+}
+
+.tagline {
+  font-size: clamp(8px, 2.2vw, 11px);
+  line-height: 1.6;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #1b1f1d;
+}
+
+.play {
+  font-family: inherit;
+  font-size: clamp(14px, 4vw, 20px);
+  color: #1b1f1d;
+  background: #ffd34a;
+  border: 4px solid #1b1f1d;
+  box-shadow: 0 6px 0 #a86a00, 0 10px 0 #1b1f1d;
+  padding: 14px 40px;
+  cursor: pointer;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.play:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #a86a00, 0 6px 0 #1b1f1d;
+}
+
+.stats {
+  font-size: clamp(7px, 2vw, 10px);
+  color: #cfe8d6;
+  text-shadow: 2px 2px 0 #1b1f1d;
+  line-height: 1.6;
+}
+
+@keyframes idle {
+  to { background-position: -640px 0; }
+}
+@keyframes tent {
+  to { background-position: -2048px 0; }
+}
+@keyframes shiver {
+  50% { margin-right: 3px; }
+}
+@keyframes bob {
+  50% { transform: translateY(-6px); }
+}
+@keyframes pulse {
+  50% { filter: brightness(1.15); }
+}
+@keyframes drift {
+  to { background-position: right bottom; }
+}
+
+@media (max-width: 520px) {
+  .chad { left: -6%; transform: scale(0.9); }
+  .tentacle { right: -16%; transform: scale(0.75); transform-origin: bottom right; }
+}

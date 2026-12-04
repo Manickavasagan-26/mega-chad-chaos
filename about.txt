@@ -1,0 +1,75 @@
+PROJECT NAME
+Mega Chad Chaos
+
+ELEVATOR PITCH
+A pixel-art brawler right inside Reddit. Punch, kick and Leg Day-stomp your way through 3 forests, then take down Dark Giga Chad. Chad never skipped leg day. Have you?
+
+ABOUT THE PROJECT (Markdown)
+
+## Inspiration
+
+I'm a student, and this is my **first hackathon** and my first time building a full game.
+
+The idea came from the **Chad meme**. You've seen him: the jawline, the calm confidence, the guy who is never worried about anything. Online, Chad doesn't just win. He wins while *talking*. Big talk, zero doubt, a roast for everyone in the room.
+
+I didn't want to make a hero who quietly fights monsters. I wanted a hero who **roasts** them, roasts the boss, roasts himself, and sometimes roasts *you*, the player. That became **Mega Chad Chaos**.
+
+## The character: Chad and his big talk
+
+Chad is the heart of the game, so I spent a lot of time on how he *speaks*, not just how he fights.
+
+- He has a **dialogue box with his portrait**, and he comments on almost everything: jumping, lifting crates, standing idle, getting hit, landing a Leg Day stomp.
+- When he stands still too long, he flexes and drops a line like:
+  > *"No mushrooms? Good. I grow from rice and spite."*
+- He and the boss, **Dark Giga Chad**, trade lines before the fight. Chad taunts him again at 75%, 50%, 25% and 10% health.
+- Enemies **panic** when he shows up. The forest is NOT ready.
+- He even leaks **secret cheat codes** in his chatter. When you use one, he roasts you for it:
+  > *"ALLOFONE. Ten times the damage, zero times the dignity."*
+
+The rest of the cast is built to be roasted: tentacle aliens, horse knights with shields, a cyclops and fire-breathing dragon men. Each has its own attacks, health bar and personality. Every one of them ends up as a puff of vapor.
+
+## What it does
+
+- A pixel-art brawler that runs **inside a Reddit post**.
+- **3 forests** (medium, hard, very hard), each ending in a locked final wave, then a **boss fight** where every step shakes the screen.
+- Punch and kick combos, held power moves, energy blasts, a flex that stuns enemies, crates to throw, and the signature **Leg Day** quake leap.
+- Every move costs **power**. Power refills slowly, so you hunt for rice and bananas.
+- A Reddit **leaderboard** and personal stats saved with Devvit Redis.
+
+## How I built it
+
+- **Devvit Web** for the Reddit app: an inline splash screen in the feed, plus the full game in expanded mode.
+- **Phaser 4** and **TypeScript** for the game, with **Vite** as the build tool.
+- A small **Hono** server with Redis for scores and the leaderboard.
+- **Pixel art** for every character and object, plus a Python script that generates the effects (vapor, hit sparks, stun stars, shockwave).
+- **Sound and music** made live in the browser with the WebAudio API.
+
+A bit of game physics I enjoyed: Chad's Leg Day leap starts at $v = 1050$ px/s against gravity $g = 1900$ px/s², so he reaches
+
+$$h = \frac{v^2}{2g} \approx 290 \text{ px}$$
+
+which felt just right for a man who never skipped leg day.
+
+## Challenges
+
+The hardest part wasn't the game. It was **getting it onto Reddit**.
+
+- My first upload failed because one build file was 11 MB and the connection kept dropping.
+- My login token expired, and the normal login page gave me an error. I had to find a different way to sign in.
+- I accidentally archived my app, and had to create it again.
+- Then the asset uploads kept timing out, again and again.
+
+As a first-timer, that part was really frustrating. I had a game that worked on my laptop but couldn't reach anyone. When it finally uploaded and I saw Chad roasting tentacles inside a real Reddit post, it felt amazing.
+
+Inside the game, I also learned how much small details matter: quick key taps getting lost between frames, an idle animation that blocked controls, and balancing power so Chad *feels* unstoppable but the game still fights back.
+
+## What I learned
+
+- How a Reddit app is put together: client, server, Redis and posts.
+- How to build a full action game, from animations and physics to enemy behavior.
+- That **personality sells a game**. People remember the line Chad said more than the damage number.
+- How to keep going when deployment breaks for the fifth time.
+
+## What's next
+
+More roast lines (maybe voted on by the community), more bosses, and daily challenge runs. I want everyone who plays to **laugh at Chad's big talk** and leave feeling a little bit more like a Chad themselves.
