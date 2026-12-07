@@ -7,8 +7,13 @@ const CHAD_SHEETS = [
   'hit', 'death',
 ];
 const ENEMY_ACTIONS = ['idle', 'walk', 'jump', 'fly', 'fall', 'stand', 'hit', 'death', 'attack'];
-const ZONES = ['least-jungle', 'medium-jungle', 'deep-jungle'];
-const PROFILES = ['chad-revealed', 'tentacle-alien', 'horse-knight', 'cyclops', 'dragon-man', 'dark-giga-chad'];
+const ZONES = ['least-jungle', 'medium-jungle', 'deep-jungle', 'mid-mountain', 'snowy-summit'];
+const PROFILES = [
+  'chad-revealed', 'tentacle-alien', 'horse-knight', 'cyclops', 'dragon-man', 'dark-giga-chad',
+  'hunter', 'mountain-goat', 'guardian-crow',
+];
+// Level 2 boss sheets (boss/level-2-boss), built by tools/prep_level2.py.
+const HUNTER_SHEETS = ['idle', 'axe', 'kick', 'hit', 'death', 'jump', 'leap'];
 
 type SheetDef = [key: string, path: string, w: number, h: number];
 
@@ -16,13 +21,13 @@ const SHEETS: SheetDef[] = [
   ['chad/leg-day-wave', 'chad/leg-day-wave.png', 320, 24],
   ['chad/power-punch-energy', 'chad/power-punch-energy.png', 80, 64],
   ['chad/power-kick-energy', 'chad/power-kick-energy.png', 80, 64],
-  ['enemy/flame-stream', 'enemies/flame-stream.png', 192, 48],
-  ['boss/body', 'boss/dark-giga-chad.png', 288, 320],
-  ['boss/aura', 'boss/dark-aura.png', 288, 320],
-  ['boss/hit', 'boss/hit.png', 288, 320],
-  ['boss/hit-aura', 'boss/hit-aura.png', 288, 320],
-  ['boss/death', 'boss/death.png', 288, 320],
-  ['boss/death-aura', 'boss/death-aura.png', 288, 320],
+  ['enemy/flame-stream', 'enemies/dragon-man/flame-stream.png', 192, 48],
+  ['boss/body', 'boss/level-1-boss/dark-giga-chad.png', 288, 320],
+  ['boss/aura', 'boss/level-1-boss/dark-aura.png', 288, 320],
+  ['boss/hit', 'boss/level-1-boss/hit.png', 288, 320],
+  ['boss/hit-aura', 'boss/level-1-boss/hit-aura.png', 288, 320],
+  ['boss/death', 'boss/level-1-boss/death.png', 288, 320],
+  ['boss/death-aura', 'boss/level-1-boss/death-aura.png', 288, 320],
   ['obj/banana', 'objects/banana.png', 32, 32],
   ['obj/butterfly', 'objects/butterfly.png', 32, 32],
   ['obj/cash', 'objects/cash.png', 32, 32],
@@ -37,6 +42,10 @@ const SHEETS: SheetDef[] = [
   ['obj/heart', 'objects/heart.png', 16, 16],
   ['obj/thorns', 'objects/thorn-spikes.png', 64, 32],
   ['obj/bushes', 'objects/bushes.png', 96, 48],
+  ['obj/ice-spikes', 'objects/ice-spikes.png', 64, 32],
+  ['obj/pines', 'objects/pine-trees.png', 64, 112],
+  ['obj/flag', 'objects/summit-flag.png', 48, 80],
+  ['obj/meat', 'objects/mountain-meat.png', 32, 32],
   ['fx/vapor', 'effects/vapor.png', 96, 96],
   ['fx/spark', 'effects/hit-spark.png', 48, 48],
   ['fx/dust', 'effects/dust-puff.png', 48, 24],
@@ -45,7 +54,7 @@ const SHEETS: SheetDef[] = [
 ];
 
 const IMAGES: [string, string][] = [
-  ['enemy/stone', 'enemies/stone.png'],
+  ['enemy/stone', 'enemies/cyclops/stone.png'],
   ['obj/dialogue-box', 'objects/dialogue-box.png'],
   ['obj/log', 'objects/mossy-log.png'],
   ['obj/platform', 'objects/floating-platform.png'],
@@ -53,6 +62,10 @@ const IMAGES: [string, string][] = [
   ['obj/signpost', 'objects/signpost.png'],
   ['obj/vine', 'objects/hanging-vine.png'],
   ['obj/no-mushroom', 'objects/no-mushroom-sign.png'],
+  ['obj/rock-ledge', 'objects/rock-ledge.png'],
+  ['obj/snow-ledge', 'objects/snow-ledge.png'],
+  ['obj/snow-boulder', 'objects/snow-boulder.png'],
+  ['obj/snowflake', 'objects/snowflake.png'],
 ];
 
 export function preloadAll(scene: Phaser.Scene): void {
@@ -63,7 +76,8 @@ export function preloadAll(scene: Phaser.Scene): void {
   }
   for (const kind of ENEMY_KINDS) {
     for (const action of ENEMY_ACTIONS) {
-      load.spritesheet(`enemy/${kind}-${action}`, `enemies/${kind}-${action}.png`, {
+      // Each enemy has its own folder: enemies/<kind>/<action>.png
+      load.spritesheet(`enemy/${kind}-${action}`, `enemies/${kind}/${action}.png`, {
         frameWidth: 256,
         frameHeight: 192,
       });
@@ -78,6 +92,9 @@ export function preloadAll(scene: Phaser.Scene): void {
     load.image(`env/${zone}/block`, `env/${zone}/block.png`);
   }
   for (const id of PROFILES) load.image('profile/' + id, `profiles/${id}.png`);
+  for (const name of HUNTER_SHEETS) {
+    load.spritesheet('hunter/' + name, `boss/level-2-boss/${name}.png`, { frameWidth: 400, frameHeight: 400 });
+  }
 }
 
 type AnimDef = {
@@ -123,6 +140,9 @@ const ANIMS: AnimDef[] = [
   { key: 'obj-fern', sheet: 'obj/fern', fps: 5, repeat: -1 },
   { key: 'obj-lantern', sheet: 'obj/lantern', fps: 8, repeat: -1 },
   { key: 'obj-thorns', sheet: 'obj/thorns', fps: 5, repeat: -1 },
+  { key: 'obj-ice-spikes', sheet: 'obj/ice-spikes', fps: 6, repeat: -1 },
+  { key: 'obj-flag', sheet: 'obj/flag', fps: 7, repeat: -1 },
+  { key: 'obj-meat', sheet: 'obj/meat', fps: 6, repeat: -1 },
   { key: 'obj-crate-spin', sheet: 'obj/crate', fps: 16, repeat: -1 },
   { key: 'obj-spring', sheet: 'obj/spring', fps: 24, frames: [1, 2, 3, 4, 5, 6, 7, 0] },
   { key: 'obj-stone-break', sheet: 'obj/stone', fps: 16, start: 4, end: 7 },

@@ -1,47 +1,49 @@
-// Chad's roast picker (ported from Animations/Dialogue/roast-picker.mjs).
-import roastData from '../data/roasts.json';
+// Chad's roast picker. Lines come from data/chadRoasts.ts (hand-written pools).
+// Each pool is a shuffle bag, so nothing repeats until the pool is used up, and a
+// line sometimes gets a random opener or closer so it lands a bit differently.
+import { CLOSERS, OPENERS, ROASTS, type RoastEvent } from '../data/chadRoasts';
 
-export type RoastEvent =
-  | 'chase' | 'jump' | 'idle' | 'power' | 'lift' | 'throw' | 'hit' | 'stomp' | 'kick' | 'victory' | 'punch';
+export type { RoastEvent };
 
-type Line = { id: string; event: string; theme: number; text: string };
+const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 
-const lines = roastData as Line[];
+/** Shuffle bag over a list: random order, no repeats until it runs out. */
+export function createBag(lines: readonly string[]) {
+  let bag: string[] = [];
+  let last = '';
+  return (): string | null => {
+    if (!lines.length) return null;
+    if (!bag.length) {
+      bag = [...lines].sort(() => Math.random() - 0.5);
+      // never the same line twice in a row across refills
+      if (bag.length > 1 && bag[bag.length - 1] === last) bag.unshift(bag.pop() ?? '');
+    }
+    last = bag.pop() ?? '';
+    return last;
+  };
+}
+
+/** Wrap a line with a random Gen Z opener/closer now and then. */
+export function spice(line: string): string {
+  const r = Math.random();
+  if (r < 0.2) return `${pick(OPENERS)} ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+  if (r < 0.4) return `${line} ${pick(CLOSERS)}`;
+  return line;
+}
 
 export function createRoastPicker(cooldownMs = 9000) {
-  const groups = new Map<string, Line[]>();
-  for (const line of lines) {
-    const pool = groups.get(line.event) ?? [];
-    pool.push(line);
-    groups.set(line.event, pool);
-  }
-  const used = new Set<string>();
-  const recentThemes: number[] = [];
+  const bags = new Map<RoastEvent, () => string | null>();
   let nextTime = 0;
-
   return (event: RoastEvent, nowMs: number, force = false): string | null => {
-    const pool = groups.get(event);
-    if (!pool?.length || (!force && nowMs < nextTime)) return null;
-    let fresh = pool.filter((l) => !used.has(l.id));
-    if (!fresh.length) {
-      for (const l of pool) used.delete(l.id);
-      fresh = pool;
+    if (!force && nowMs < nextTime) return null;
+    let bag = bags.get(event);
+    if (!bag) {
+      bag = createBag(ROASTS[event]);
+      bags.set(event, bag);
     }
-    let choices = fresh;
-    for (let length = Math.min(3, recentThemes.length); length > 0; length--) {
-      const recent = recentThemes.slice(-length);
-      const candidates = fresh.filter((l) => !recent.includes(l.theme));
-      if (candidates.length) {
-        choices = candidates;
-        break;
-      }
-    }
-    const line = choices[Math.floor(Math.random() * choices.length)];
+    const line = bag();
     if (!line) return null;
-    used.add(line.id);
-    recentThemes.push(line.theme);
-    if (recentThemes.length > 3) recentThemes.shift();
     nextTime = nowMs + cooldownMs;
-    return line.text;
+    return spice(line);
   };
 }

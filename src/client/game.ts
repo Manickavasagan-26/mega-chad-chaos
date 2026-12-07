@@ -23,7 +23,9 @@ const config: Phaser.Types.Core.GameConfig = {
   },
   physics: {
     default: 'arcade',
-    arcade: { gravity: { x: 0, y: 1900 }, debug: false },
+    // fixedStep off: physics steps once per rendered frame, so Chad moves smoothly on
+    // 120/144 Hz screens instead of every other frame (which made him shake).
+    arcade: { gravity: { x: 0, y: 1900 }, debug: false, fixedStep: false },
   },
   input: { activePointers: 5 },
   scene: [Preloader, TitleScene, PlayScene, HudScene, EndScene],

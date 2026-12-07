@@ -10,20 +10,40 @@ export type AttackPose = {
   done: boolean;
 };
 
-export const attackDuration = (kind: EnemyKind) => (kind === 'dragon-man' ? 2.9 : 1.5);
+export const attackDuration = (kind: EnemyKind) =>
+  kind === 'dragon-man' ? 2.9 : kind === 'mountain-goat' || kind === 'guardian-crow' ? 1.3 : 1.5;
+
+/** How far a charging enemy has moved toward its target t seconds into the attack. */
+const CHARGE: Partial<Record<EnemyKind, { dist: number; from: number; span: number }>> = {
+  'horse-knight': { dist: 100, from: 0.48, span: 0.36 },
+  'mountain-goat': { dist: 190, from: 0.4, span: 0.42 },
+  'guardian-crow': { dist: 140, from: 0.36, span: 0.3 },
+};
+
+export const chargeTravel = (kind: EnemyKind, t: number): number => {
+  const c = CHARGE[kind];
+  return c ? c.dist * Math.min(1, Math.max(0, (t - c.from) / c.span)) : 0;
+};
+
+export const isCharger = (kind: EnemyKind) => CHARGE[kind] !== undefined;
 
 export function sampleAttack(kind: EnemyKind, t: number): AttackPose {
   const state: AttackPose = { frame: 0, travel: 0, hit: null, effect: null, done: t >= attackDuration(kind) };
-  if (t < 0 || state.done) {
-    if (kind === 'horse-knight' && state.done) state.travel = 100;
-    return state;
-  }
+  state.travel = chargeTravel(kind, t);
+  if (t < 0 || state.done) return state;
   state.frame = t < 0.12 ? 0 : t < 0.48 ? 1 : t < 0.84 ? 2 : t < 1.25 ? 3 : 0;
   if (kind === 'tentacle-alien' && t >= 0.48 && t < 0.84) {
     state.hit = { x: -72, y: -72, w: 76, h: 22 };
   } else if (kind === 'horse-knight') {
-    state.travel = 100 * Math.min(1, Math.max(0, (t - 0.48) / 0.36));
     if (t >= 0.48 && t < 0.84) state.hit = { x: -47, y: -71, w: 38, h: 62 };
+  } else if (kind === 'mountain-goat') {
+    // Paw the ground, lower the horns, charge.
+    state.frame = t < 0.15 ? 0 : t < 0.4 ? 1 : t < 0.55 ? 2 : t < 0.72 ? 3 : t < 0.95 ? 4 : t < 1.2 ? 5 : 0;
+    if (t >= 0.45 && t < 0.9) state.hit = { x: -58, y: -48, w: 64, h: 56 };
+  } else if (kind === 'guardian-crow') {
+    // Wings up, then a spear lunge.
+    state.frame = t < 0.12 ? 0 : t < 0.36 ? 1 : t < 0.5 ? 2 : t < 0.68 ? 3 : t < 0.9 ? 4 : t < 1.15 ? 5 : 0;
+    if (t >= 0.45 && t < 0.8) state.hit = { x: -86, y: -82, w: 92, h: 34 };
   } else if (kind === 'cyclops') {
     state.frame = t < 0.08 ? 0 : t < 0.32 ? 1 : t < 0.72 ? 2 : t < 1.26 ? 3 : 0;
     const age = t - 0.72;

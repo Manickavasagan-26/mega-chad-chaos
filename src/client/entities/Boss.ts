@@ -154,8 +154,11 @@ export class Boss {
     this.shadow.setPosition(this.x, GROUND_Y + 4);
   }
 
+  /** Turn toward x, but only once it is clearly on the other side (no flip-flop under him). */
   private face(x: number): void {
-    this.facing = x < this.x ? -1 : 1;
+    const dx = x - this.x;
+    if (Math.abs(dx) < 40) return;
+    this.facing = dx < 0 ? -1 : 1;
     this.container.scaleX = BOSS.scale * (this.facing < 0 ? 1 : -1);
   }
 

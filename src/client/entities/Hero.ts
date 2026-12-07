@@ -12,6 +12,10 @@ type StrikeKind = 'punch' | 'kick' | 'jumpKick';
 
 const FEET = 152 / 160;
 
+const SPRINT_RESUME = 15;
+/** Halfway between walk and sprint speed: above it Chad plays the run clip. */
+const RUN_ANIM_SPEED = (HERO.walkSpeed + HERO.sprintSpeed) / 2;
+
 export class Hero {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   hp = 100;
@@ -41,6 +45,8 @@ export class Hero {
   private flexReadyAt = 0;
   private nextIdleFlex = 0;
   private dustTimer = 0;
+  /** Out of power while sprinting: no sprint until power is back above SPRINT_RESUME. */
+  private winded = false;
   private punchDownAt = -1;
   private spaceDownAt = -1;
   /** Cheat: no damage, endless power. */
@@ -172,7 +178,11 @@ export class Hero {
   private updateNormal(c: Controls, now: number, sec: number, grounded: boolean): void {
     const body = this.body;
     const dir = (c.down('right') ? 1 : 0) - (c.down('left') ? 1 : 0);
-    const sprint = c.down('sprint') && dir !== 0 && this.stamina > 1 && !this.carrying;
+    // Hysteresis: once power hits 0 Chad is winded until it refills a bit, so the
+    // sprint does not flicker on and off while power hovers near zero.
+    if (this.stamina <= 0.5) this.winded = true;
+    else if (this.stamina >= SPRINT_RESUME) this.winded = false;
+    const sprint = c.down('sprint') && dir !== 0 && !this.winded && !this.carrying;
     const speed = sprint ? HERO.sprintSpeed : HERO.walkSpeed;
     if (dir !== 0) this.facing = dir > 0 ? 1 : -1;
     this.sprite.setFlipX(this.facing < 0);
@@ -225,7 +235,8 @@ export class Hero {
     } else if (landing && !moving) {
       // let the landing finish
     } else if (moving) {
-      this.anim(sprint ? 'chad-run' : 'chad-walk');
+      // Pick the clip from actual speed so speeding up / slowing down never swaps clips back and forth.
+      this.anim(Math.abs(body.velocity.x) > RUN_ANIM_SPEED ? 'chad-run' : 'chad-walk');
     } else if (this.currentClip !== 'chad-idle' || !this.sprite.anims.isPlaying) {
       this.anim('chad-idle');
     }
@@ -247,6 +258,7 @@ export class Hero {
     if (now - this.lastPunchAt > 520) this.punchCount = 0;
     this.lastPunchAt = now;
     this.punchDownAt = now;
+    this.play.noteAttack();
     this.punchCount++;
     this.drain(HERO.cost.punch);
     const hand = this.nextHand ? 'cross' : 'jab';
@@ -264,6 +276,7 @@ export class Hero {
     if (now - this.lastKickAt > 650) this.kickCount = 0;
     this.lastKickAt = now;
     this.kickDownAt = now;
+    this.play.noteAttack();
     this.kickCount++;
     this.drain(HERO.cost.kick);
     const leg = this.nextLeg ? 'rear-kick' : 'lead-kick';

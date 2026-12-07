@@ -461,6 +461,148 @@ def mushroom_sign() -> None:
     save(c.img, OBJECTS, "no-mushroom-sign.png")
 
 
+# ---------------------------------------------------------- level 2: mountain ---
+
+def ice_spikes() -> None:
+    """Hazard for the mountain levels: a shimmering cluster of ice shards."""
+    frames = []
+    for f in range(4):
+        c = Canvas(64, 32)
+        c.ellipse(32, 30, 31, 6, hexc("5d6b7a"))
+        c.ellipse(32, 29, 27, 4, hexc("e8f2fa"))
+        for i, x in enumerate(range(5, 62, 7)):
+            h = 13 + (i * 7) % 11
+            tip = (x + (1 if i % 2 else -1), 30 - h)
+            c.triangle((x - 4, 29), (x + 4, 29), tip, hexc("8fd3f4"))
+            c.triangle((x - 1, 29), (x + 3, 29), tip, hexc("c8ecff"))
+            # glint walks along the shards
+            if i % 4 == f:
+                c.line(x, 26, tip[0], tip[1] + 2, hexc("ffffff"))
+                c.put(tip[0], tip[1] - 1, hexc("ffffff"))
+        c.outline(hexc("1d3550"))
+        frames.append(c)
+    save(sheet(frames), OBJECTS, "ice-spikes.png")
+
+
+def _ledge(name: str, top: str, top_dark: str, rock: tuple[str, str, str]) -> None:
+    c = Canvas(96, 32)
+    light, mid, dark = rock
+    for x in range(3, 93):
+        depth = 13 + int(5 * math.sin(x * 0.17)) + (x % 9 == 0)
+        for y in range(9, 9 + depth):
+            shade = mid if ((x // 6) + (y // 4)) % 3 else light
+            if y > 9 + depth - 4:
+                shade = dark
+            c.put(x, y, hexc(shade))
+        if x % 11 == 0:
+            c.line(x, 11, x + 3, 9 + depth - 3, hexc(dark))
+    for x in range(1, 95):
+        cap = 4 + (1 if (x // 4) % 3 == 0 else 0)
+        for y in range(cap, 11):
+            c.put(x, y, hexc(top) if y < 9 else hexc(top_dark))
+        if x % 7 == 0:  # drips / tufts hanging over the edge
+            c.rect(x, 11, x, 12 + x % 3, hexc(top_dark))
+    c.outline()
+    save(c.img, OBJECTS, name)
+
+
+def rock_ledge() -> None:
+    _ledge("rock-ledge.png", "c9a36a", "9c7a4c", ("a08f80", "857668", "5c5048"))
+
+
+def snow_ledge() -> None:
+    _ledge("snow-ledge.png", "f4f8ff", "b9cde4", ("8d8f9e", "70727f", "4b4c57"))
+
+
+def pines() -> None:
+    """Two pine trees: frame 0 green (mid mountain), frame 1 snow-covered (summit)."""
+    frames = []
+    for snowy in (False, True):
+        c = Canvas(64, 112)
+        c.rect(29, 88, 34, 111, hexc("5a3a22"))
+        c.rect(30, 88, 31, 111, hexc("7a5232"))
+        for tier, (y, half) in enumerate([(14, 10), (30, 16), (48, 22), (66, 27)]):
+            c.triangle((32 - half, y + 26), (32 + half, y + 26), (32, y), hexc("24553a"))
+            c.triangle((32 - half + 4, y + 24), (32 + 2, y + 24), (32, y + 4), hexc("35704a"))
+            if snowy:
+                for x in range(32 - half, 32 + half + 1):
+                    edge = y + 26 - int(abs(x - 32) * 0.15)
+                    c.put(x, edge - 1, hexc("f4f8ff"))
+                    if x % 3:
+                        c.put(x, edge - 2, hexc("dfe9f7"))
+                c.triangle((32 - 5, y + 9), (32 + 5, y + 9), (32, y), hexc("f4f8ff"))
+        c.outline()
+        frames.append(c)
+    save(sheet(frames), OBJECTS, "pine-trees.png")
+
+
+def snow_boulder() -> None:
+    c = Canvas(48, 40)
+    c.ellipse(24, 25, 21, 14, hexc("6f7282"))
+    c.ellipse(21, 23, 16, 10, hexc("8b8e9e"))
+    c.line(29, 18, 34, 27, hexc("4b4c57"))
+    c.line(34, 27, 31, 33, hexc("4b4c57"))
+    for x in range(5, 44):
+        top = 11 + int(abs(x - 23) * 0.42)
+        for y in range(top, top + 4 - (x % 5 == 0)):
+            c.put(x, y, hexc("f4f8ff") if y < top + 2 else hexc("c9d8ec"))
+    c.outline()
+    save(c.img, OBJECTS, "snow-boulder.png")
+
+
+def summit_flag() -> None:
+    """A tattered flag on a pole, waving: planted at the summit boss arena."""
+    frames = []
+    for f in range(4):
+        c = Canvas(48, 80)
+        c.rect(6, 6, 8, 79, hexc("8a6a46"))
+        c.put(7, 4, hexc("ffd34a"))
+        c.ellipse(7, 5, 2, 2, hexc("ffd34a"))
+        for x in range(9, 44):
+            wave = math.sin(x * 0.28 - f * 1.6) * 2.5 * (x - 9) / 34
+            top = 8 + wave
+            bottom = 30 + wave - (3 if x > 38 and (x + f) % 3 == 0 else 0)
+            for y in range(int(top), int(bottom)):
+                band = hexc("d8343c") if y < top + 7 or y > bottom - 7 else hexc("f4ecd5")
+                c.put(x, y, band)
+        # a flexed-arm emblem in the middle band
+        c.rect(20, 17, 27, 19, hexc("2b1a10"))
+        c.rect(25, 14, 27, 18, hexc("2b1a10"))
+        c.ellipse(26, 14, 1.6, 1.6, hexc("2b1a10"))
+        c.outline()
+        frames.append(c)
+    save(sheet(frames), OBJECTS, "summit-flag.png")
+
+
+def snowflake() -> None:
+    c = Canvas(8, 8)
+    for x, y in ((3, 0), (3, 1), (3, 2), (3, 4), (3, 5), (3, 6), (0, 3), (1, 3), (2, 3), (4, 3), (5, 3), (6, 3),
+                 (1, 1), (5, 1), (1, 5), (5, 5)):
+        c.put(x, y, hexc("ffffff"))
+    c.put(3, 3, hexc("cfe9ff"))
+    save(c.img, OBJECTS, "snowflake.png")
+
+
+def meat() -> None:
+    """Mountain food pickup: a roasted drumstick that bobs and steams."""
+    frames = []
+    for f in range(4):
+        c = Canvas(32, 32)
+        bob = [0, -1, -2, -1][f]
+        c.rect(5, 19 + bob, 13, 22 + bob, hexc("efe2c3"))
+        c.ellipse(5, 18 + bob, 2.5, 2.5, hexc("f8f1df"))
+        c.ellipse(5, 23 + bob, 2.5, 2.5, hexc("f8f1df"))
+        c.ellipse(19, 17 + bob, 10, 8, hexc("9a4a22"))
+        c.ellipse(18, 15 + bob, 7, 5, hexc("c26a32"))
+        c.ellipse(16, 13 + bob, 3, 2, hexc("e8a160"))
+        for i in range(3):
+            y = 7 - ((f + i * 2) % 6) + bob
+            c.put(17 + i * 4, y, hexc("ffffff", 170))
+        c.outline()
+        frames.append(c)
+    save(sheet(frames), OBJECTS, "mountain-meat.png")
+
+
 def main() -> None:
     vapor()
     hit_spark()
@@ -477,6 +619,14 @@ def main() -> None:
     bushes()
     hanging_vine()
     mushroom_sign()
+    ice_spikes()
+    rock_ledge()
+    snow_ledge()
+    pines()
+    snow_boulder()
+    summit_flag()
+    snowflake()
+    meat()
 
 
 if __name__ == "__main__":

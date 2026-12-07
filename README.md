@@ -62,6 +62,15 @@ Runs with a cheat switched on are not posted to the leaderboard.
 3. Deep Forest (very hard): every enemy type, including dragons. Then the boss.
 
 Each phase ends with a locked final wave. Clear it to open the red door. In phase 3 the boss arrives instead.
+
+**Level 2** opens after Dark Giga Chad falls:
+
+4. Mid Mountain (brutal): mountain goats charge with their horns. Level 1 enemies only trickle in.
+5. Snowy Summit (insane): spear-wielding guardian crows plus goats, with a few level 1 enemies. Then **The Hunter**: he hops, swings an axe, kicks, and leaps across the arena. His landing sends out a shockwave, so jump it. He also calls in goats and crows.
+
+Level 2 adds ice spikes, rock and snow ledges, and mountain meat (+35% HP and power). Chad roasts much more here and talks to the player, the dev and Reddit every few seconds.
+
+The Level 2 art drafts live in `../Animations` subfolders. `tools/prep_level2.py` cleans them: it removes the haze, re-cuts the frames, matches the scale and aligns the feet. `npm run assets` runs it automatically. The new pixel objects are drawn in `tools/make_pixel_art.py`.
 Every boss step shakes the ground. He looks down at Chad, then stomps. The stomp wave does 50% damage
 unless you jump over it. He also summons reinforcements.
 

@@ -83,9 +83,10 @@ export class HudScene extends Phaser.Scene {
       this.runScript(lines, blocking, onLine, onDone);
     const onBanner = (title: string, sub: string, hint: string) => this.banner(title, sub, hint);
     const onCombo = (n: number) => this.showCombo(n);
-    const onBossBar = (v: boolean) => {
+    const onBossBar = (v: boolean, name?: string) => {
       this.bossVisible = v;
       this.bossName.setVisible(v);
+      if (name) this.bossName.setText(name);
     };
     const onToast = (t: string) => this.toast(t);
     ev.on('say', onSay);
@@ -262,7 +263,7 @@ export class HudScene extends Phaser.Scene {
     this.infoText.setText(`$${p.cash}  KO ${p.kills}  ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
     const c = p.cheats;
     const badges = [c.mightchad ? 'MIGHTCHAD' : '', c.allofone ? 'ALLOFONE x10' : ''].filter(Boolean).join(' + ');
-    this.phaseText.setText(`PHASE ${p.phaseDef.id}: ${p.phaseDef.name} [${p.phaseDef.difficulty}]${badges ? '   CHEAT: ' + badges : ''}`);
+    this.phaseText.setText(`LV${p.phaseDef.level}-${p.phaseDef.stage}: ${p.phaseDef.name} [${p.phaseDef.difficulty}]${badges ? '   CHEAT: ' + badges : ''}`);
     this.phaseText.setColor(badges ? '#ffd34a' : '#cfe8d6');
 
     if (this.bossVisible) {

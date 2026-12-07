@@ -1,18 +1,22 @@
 import * as Phaser from 'phaser';
 import {
-  BOSS, ENEMY, GRAVITY, GROUND_Y, H, HERO, PHASES, PICKUP, W,
+  BOSS, ENEMY, GRAVITY, GROUND_Y, H, HERO, HUNTER, PHASES, PICKUP, W, isMountain,
   type EnemyKind, type PhaseDef,
 } from '../config';
 import { Hero } from '../entities/Hero';
 import { Enemy } from '../entities/Enemy';
 import { Boss } from '../entities/Boss';
+import { Hunter } from '../entities/Hunter';
 import { Controls } from '../systems/controls';
 import { Fx } from '../systems/fx';
 import { sfx } from '../systems/sfx';
-import { createRoastPicker, type RoastEvent } from '../systems/roasts';
+import { createBag, createRoastPicker, spice, type RoastEvent } from '../systems/roasts';
+import { ENEMY_ROASTS } from '../data/chadRoasts';
 import {
   BOSS_DEFEAT, BOSS_INTRO, BOSS_STOMP_HIT, BOSS_STOMP_MISS, BOSS_SUMMON_LINES, BOSS_TAUNTS,
-  CHAD_HURT, CHAD_LOW_HP, PHASE_CLEAR, PHASE_INTRO, type ScriptLine, type Speaker,
+  CHAD_HURT, CHAD_LOW_HP, FOURTH_WALL, HUNTER_DEFEAT, HUNTER_INTRO, HUNTER_LEAP_HIT, HUNTER_LEAP_MISS,
+  HUNTER_SUMMON_LINES, HUNTER_TAUNTS, L2_HAZARD, L2_HURT, L2_KILL, L2_PICKUP_MEAT, LEVEL_TWO_TEASE,
+  PHASE_CLEAR, PHASE_INTRO, type ScriptLine, type Speaker,
 } from '../data/script';
 import { markReached } from './Title';
 import {
@@ -28,7 +32,7 @@ export type PlayData = {
 };
 
 type Mode = 'play' | 'wave' | 'cleared' | 'boss-enter' | 'boss-intro' | 'boss' | 'boss-dead' | 'victory' | 'dead' | 'transition';
-type PickupKind = 'rice' | 'banana' | 'cash' | 'dumbbell';
+type PickupKind = 'rice' | 'banana' | 'cash' | 'dumbbell' | 'meat';
 type Pickup = { sprite: Phaser.GameObjects.Sprite; kind: PickupKind };
 type Projectile = {
   sprite: Phaser.GameObjects.Sprite;
@@ -43,18 +47,20 @@ type Projectile = {
 };
 type Thrown = { sprite: Phaser.GameObjects.Sprite; vx: number; vy: number; hits: Set<unknown> };
 type Breakable = { sprite: Phaser.Physics.Arcade.Sprite; hp: number };
-type StompWave = { x: number; r: number; hit: boolean; lastDust: number };
+type StompWave = { x: number; r: number; hit: boolean; lastDust: number; dmg: number; color: number };
 
 const T = 'tentacle-alien' as const;
 const K = 'horse-knight' as const;
 const C = 'cyclops' as const;
 const D = 'dragon-man' as const;
+const G = 'mountain-goat' as const;
+const R = 'guardian-crow' as const;
 
 export class PlayScene extends Phaser.Scene {
   phaseIndex = 0;
   phaseDef: PhaseDef = PHASES[0]!;
   hero!: Hero;
-  boss: Boss | null = null;
+  boss: Boss | Hunter | null = null;
   enemies: Enemy[] = [];
   controls!: Controls;
   fx!: Fx;
@@ -89,6 +95,15 @@ export class PlayScene extends Phaser.Scene {
   private stompWave: StompWave | null = null;
   private taunted = new Set<number>();
   private pickRoast = createRoastPicker(9000);
+  /** Shuffled fourth-wall lines still to say this phase. */
+  private wallLines: string[] = [];
+  /** Player-behaviour tracking for reactive roasts. */
+  private hurtTimes: number[] = [];
+  private attackTimes: number[] = [];
+  private reactUntil = 0;
+  private enemyBags = new Map<string, () => string | null>();
+  private nextTrickleAt = 0;
+  private nextRescueAt = 0;
   private startData!: PlayData;
   private lowHpWarned = false;
   private gagSaid = false;
@@ -126,6 +141,20 @@ export class PlayScene extends Phaser.Scene {
     this.lowHpWarned = false;
     this.gagSaid = false;
     this.bossHp = 100;
+    // Level 2: Chad talks way more (short cooldown + fourth-wall timer).
+    this.pickRoast = createRoastPicker(this.loud ? 3500 : 6000);
+    this.hurtTimes = [];
+    this.attackTimes = [];
+    this.reactUntil = 0;
+    this.nextTrickleAt = 0;
+    this.nextRescueAt = 0;
+    this.nextSpawnAt = 0;
+    this.wallLines = Phaser.Utils.Array.Shuffle([...FOURTH_WALL]);
+  }
+
+  /** True on level 2+, where the roasting and fourth-wall chatter is cranked up. */
+  get loud(): boolean {
+    return this.phaseDef.level >= 2;
   }
 
   create(): void {
@@ -168,15 +197,87 @@ export class PlayScene extends Phaser.Scene {
 
     sfx.playMusic(this.phaseDef.music);
     this.time.delayedCall(700, () => {
-      this.events.emit('banner', `PHASE ${this.phaseDef.id}`, this.phaseDef.name, this.phaseDef.subtitle);
+      this.events.emit('banner', `LEVEL ${this.phaseDef.level} - PHASE ${this.phaseDef.stage}`, this.phaseDef.name, this.phaseDef.subtitle);
     });
     this.time.delayedCall(2600, () => this.say('chad', PHASE_INTRO[this.phaseIndex] ?? ''));
+    if (this.loud) {
+      // Chad keeps talking to the player, the dev, Reddit... every few seconds.
+      this.time.addEvent({ delay: 7000, loop: true, callback: () => this.fourthWall() });
+    } else {
+      // Level 1: Chad roasts the dev, the game, the enemies and the player.
+      this.time.addEvent({ delay: 9000, startAt: 2000, loop: true, callback: () => this.ambientRoast() });
+    }
+  }
+
+  private ambientRoast(): void {
+    if (!this.hero.alive || !['play', 'wave', 'cleared'].includes(this.mode)) return;
+    if (Math.random() < 0.2) return;
+    const r = Math.random();
+    const near = this.enemies.find((e) => e.alive && this.inView(e.x, 0));
+    if (near && r < 0.25) {
+      const line = this.enemyRoast(near.kind);
+      if (line) this.say('chad', line);
+      return;
+    }
+    const target: RoastEvent = r < 0.45 ? 'dev' : r < 0.7 ? 'story' : r < 0.82 ? 'game' : 'player';
+    const line = this.pickRoast(target, this.time.now, true);
+    if (line) this.say('chad', line);
+  }
+
+  /** A roast aimed at one enemy type (no repeats until its pool runs out). */
+  private enemyRoast(kind: string): string | null {
+    let bag = this.enemyBags.get(kind);
+    if (!bag) {
+      bag = createBag(ENEMY_ROASTS[kind] ?? []);
+      this.enemyBags.set(kind, bag);
+    }
+    const line = bag();
+    return line ? spice(line) : null;
+  }
+
+  /** Button-mash detector: called on every punch/kick press. */
+  noteAttack(): void {
+    const now = this.time.now;
+    this.attackTimes = this.attackTimes.filter((t) => now - t < 3000).concat(now);
+    if (this.attackTimes.length >= 10) {
+      this.attackTimes = [];
+      if (Math.random() < 0.5) this.react('spam');
+    }
+  }
+
+  /** React to what the player is doing. One reaction per 12 s at most. */
+  private react(event: RoastEvent): void {
+    const now = this.time.now;
+    if (now < this.reactUntil || this.mode === 'boss-intro' || this.mode === 'boss-dead') return;
+    const line = this.pickRoast(event, now, true);
+    if (!line) return;
+    this.reactUntil = now + 12000;
+    this.say('chad', line);
+  }
+
+  private fourthWall(): void {
+    if (!this.hero.alive || !['play', 'wave', 'boss', 'cleared'].includes(this.mode)) return;
+    if (Math.random() < 0.25) return;
+    // Mix in stories from how this game got made.
+    if (Math.random() < 0.35) {
+      const line = this.pickRoast('story', this.time.now, true);
+      if (line) {
+        this.say('chad', line);
+        return;
+      }
+    }
+    if (!this.wallLines.length) this.wallLines = Phaser.Utils.Array.Shuffle([...FOURTH_WALL]);
+    this.say('chad', this.wallLines.pop() ?? '');
   }
 
   // ================================================================ build
 
   private buildBackdrop(): void {
     const env = this.phaseDef.env;
+    if (isMountain(env)) {
+      this.buildMountainBackdrop();
+      return;
+    }
     this.bg = this.add.tileSprite(0, 0, 480, 240, `env/${env}/bg`).setOrigin(0).setScale(2).setScrollFactor(0).setDepth(-20);
     const rng = new Phaser.Math.RandomDataGenerator([`bg${this.phaseIndex}`]);
     const L = this.phaseDef.length;
@@ -243,6 +344,68 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** Level 2: painted mountain backdrop, pine silhouettes, wind or snow. */
+  private buildMountainBackdrop(): void {
+    const env = this.phaseDef.env;
+    const summit = env === 'snowy-summit';
+    const rng = new Phaser.Math.RandomDataGenerator([`bg${this.phaseIndex}`]);
+    const L = this.phaseDef.length;
+    // 540 px tall art, shown 1:1, scrolling slowly.
+    this.bg = this.add.tileSprite(0, 0, W, H, `env/${env}/bg`).setOrigin(0).setScrollFactor(0).setDepth(-20);
+    // Pine silhouettes (parallax 0.5 / 0.75).
+    const far = summit ? 0x5a6f8c : 0x4f5d58;
+    for (let x = -100; x < L * 0.5 + W; x += rng.between(90, 170)) {
+      this.add.image(x, GROUND_Y + 10, 'obj/pines', summit ? 1 : 0).setOrigin(0.5, 1)
+        .setScale(rng.realInRange(1.4, 2.1)).setScrollFactor(0.5).setTint(far).setAlpha(0.8).setDepth(-12);
+    }
+    const mid = summit ? 0x8da2bf : 0x6f8070;
+    for (let x = -100; x < L * 0.75 + W; x += rng.between(200, 340)) {
+      this.add.image(x, GROUND_Y + 8, 'obj/pines', summit ? 1 : 0).setOrigin(0.5, 1)
+        .setScale(rng.realInRange(1.8, 2.4)).setScrollFactor(0.75).setTint(mid).setDepth(-11);
+    }
+    if (summit) {
+      // Snowfall, plus a heavier gust layer in front.
+      this.add.particles(0, -10, 'obj/snowflake', {
+        x: { min: -40, max: W + 40 },
+        speedY: { min: 40, max: 110 },
+        speedX: { min: -50, max: -10 },
+        scale: { min: 0.6, max: 1.4 },
+        alpha: { min: 0.5, max: 1 },
+        rotate: { min: 0, max: 360 },
+        lifespan: 9000,
+        frequency: 45,
+      }).setScrollFactor(0).setDepth(-4);
+      this.add.particles(0, -10, 'obj/snowflake', {
+        x: { min: 0, max: W + 200 },
+        speedY: { min: 120, max: 200 },
+        speedX: { min: -160, max: -90 },
+        scale: { min: 1.4, max: 2.2 },
+        alpha: 0.8,
+        lifespan: 5000,
+        frequency: 260,
+      }).setScrollFactor(0).setDepth(32);
+    } else {
+      // Drifting dust and a few hawks... er, specks, in the wind.
+      this.add.particles(0, 0, 'px', {
+        x: { min: W, max: W + 40 },
+        y: { min: 120, max: GROUND_Y },
+        speedX: { min: -220, max: -120 },
+        speedY: { min: -10, max: 20 },
+        scale: { min: 0.3, max: 0.7 },
+        alpha: { start: 0.5, end: 0 },
+        tint: 0xd9c7a3,
+        lifespan: 6000,
+        frequency: 120,
+      }).setScrollFactor(0).setDepth(-4);
+    }
+    // Low cloud bands.
+    for (let i = 0; i < 3; i++) {
+      const cloud = this.add.ellipse(rng.between(0, W), rng.between(260, 380), rng.between(500, 800), 50, 0xffffff, summit ? 0.12 : 0.07)
+        .setScrollFactor(0.3).setDepth(-6);
+      this.tweens.add({ targets: cloud, x: cloud.x - 260, yoyo: true, repeat: -1, duration: rng.between(8000, 12000), ease: 'Sine.inOut' });
+    }
+  }
+
   private buildGround(): void {
     const L = this.phaseDef.length;
     const env = this.phaseDef.env;
@@ -256,8 +419,19 @@ export class PlayScene extends Phaser.Scene {
     const env = this.phaseDef.env;
     const rng = new Phaser.Math.RandomDataGenerator([`props${this.phaseIndex}`]);
 
-    // Ferns along the ground (some behind, some in front).
-    for (let x = 30; x < L; x += rng.between(70, 170)) {
+    const mountain = isMountain(env);
+    const summit = env === 'snowy-summit';
+    // Ferns along the ground (some behind, some in front). Mountains get pines and rocks.
+    if (mountain) {
+      for (let x = 60; x < L; x += rng.between(260, 520)) {
+        this.add.image(x, GROUND_Y + 6, 'obj/pines', summit ? 1 : 0).setOrigin(0.5, 1).setScale(rng.realInRange(1.6, 2.2)).setDepth(3);
+      }
+      for (let x = 200; x < L; x += rng.between(300, 600)) {
+        this.add.image(x, GROUND_Y + 6, summit ? 'obj/snow-boulder' : 'obj/boulder').setOrigin(0.5, 1)
+          .setScale(rng.realInRange(0.9, 1.3)).setDepth(3).setTint(summit ? 0xffffff : 0xc9b8a0);
+      }
+    }
+    for (let x = 30; x < L && !mountain; x += rng.between(70, 170)) {
       const front = rng.frac() < 0.25;
       const f = this.add.sprite(x, GROUND_Y + (front ? 20 : 4), 'obj/fern').setOrigin(0.5, 1)
         .setScale(front ? 2.4 : 2).setDepth(front ? 30 : 5).play('obj-fern');
@@ -281,6 +455,11 @@ export class PlayScene extends Phaser.Scene {
     if (this.phaseIndex === 0) {
       this.add.image(640, GROUND_Y + 4, 'obj/no-mushroom').setOrigin(0.5, 1).setScale(2).setDepth(5);
     }
+    if (mountain) {
+      // Flags: one at the trail start, one planted in the arena (the summit one marks the boss).
+      this.add.sprite(360, GROUND_Y + 4, 'obj/flag').setOrigin(0.15, 1).setScale(2).setDepth(5).play('obj-flag');
+      this.add.sprite(L - 140, GROUND_Y + 4, 'obj/flag').setOrigin(0.15, 1).setScale(summit ? 3 : 2).setDepth(5).play('obj-flag');
+    }
 
     // Level features in 420px chunks between the start and the arena.
     const features = ['thorns', 'boulder', 'log', 'platform', 'stone', 'crate', 'pickups'] as const;
@@ -298,7 +477,8 @@ export class PlayScene extends Phaser.Scene {
           this.addBoulder(x);
           break;
         case 'log': {
-          this.addLog(x, GROUND_Y - 96);
+          if (mountain) this.addPlatform(x, GROUND_Y - 120);
+          else this.addLog(x, GROUND_Y - 96);
           this.addPickup(x - 40, GROUND_Y - 150, 'cash');
           this.addPickup(x + 40, GROUND_Y - 150, 'cash');
           break;
@@ -317,7 +497,7 @@ export class PlayScene extends Phaser.Scene {
           this.addCrate(x + 80);
           break;
         case 'pickups':
-          this.addPickup(x, GROUND_Y - 40, rng.frac() < 0.5 ? 'banana' : 'cash');
+          this.addPickup(x, GROUND_Y - 40, mountain && rng.frac() < 0.4 ? 'meat' : rng.frac() < 0.5 ? 'banana' : 'cash');
           this.addPickup(x + 60, GROUND_Y - 40, 'cash');
           break;
       }
@@ -326,22 +506,26 @@ export class PlayScene extends Phaser.Scene {
     this.addCrate(this.arenaLeft + 160);
     this.addCrate(this.arenaLeft + 900);
     this.addPickup(this.arenaLeft + 520, GROUND_Y - 40, 'rice');
-    this.addPickup(this.arenaLeft + 600, GROUND_Y - 40, 'banana');
+    this.addPickup(this.arenaLeft + 600, GROUND_Y - 40, mountain ? 'meat' : 'banana');
 
     // Exit door.
     this.doorGlow = this.add.image(L - 200, GROUND_Y - 110, 'glow').setScale(16).setTint(0xff5a3c)
       .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(5);
     this.door = this.add.sprite(L - 200, GROUND_Y + 2, 'obj/door', 0).setOrigin(0.5, 1).setScale(1.3).setDepth(6);
-    if (this.phaseIndex === PHASES.length - 1) this.door.setVisible(false);
+    if (this.phaseDef.boss) this.door.setVisible(false);
   }
 
   private addThorns(x: number): void {
-    const t = this.add.sprite(x, GROUND_Y + 4, 'obj/thorns').setOrigin(0.5, 1).setScale(2).setDepth(7).play('obj-thorns');
+    const ice = isMountain(this.phaseDef.env);
+    const t = this.add.sprite(x, GROUND_Y + 4, ice ? 'obj/ice-spikes' : 'obj/thorns').setOrigin(0.5, 1).setScale(2).setDepth(7)
+      .play(ice ? 'obj-ice-spikes' : 'obj-thorns');
     this.thorns.push(t);
   }
 
   private addBoulder(x: number): void {
-    this.add.image(x, GROUND_Y + 4, 'obj/boulder').setOrigin(0.5, 1).setScale(2).setDepth(7);
+    const snow = this.phaseDef.env === 'snowy-summit';
+    const rock = this.add.image(x, GROUND_Y + 4, snow ? 'obj/snow-boulder' : 'obj/boulder').setOrigin(0.5, 1).setScale(2).setDepth(7);
+    if (this.phaseDef.env === 'mid-mountain') rock.setTint(0xd8c6aa);
     this.addBlock(this.solids, x, GROUND_Y - 30, 76, 60);
   }
 
@@ -354,7 +538,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private addPlatform(x: number, y: number): void {
-    this.add.image(x, y, 'obj/platform').setScale(2).setDepth(7);
+    const env = this.phaseDef.env;
+    const key = env === 'snowy-summit' ? 'obj/snow-ledge' : env === 'mid-mountain' ? 'obj/rock-ledge' : 'obj/platform';
+    this.add.image(x, y, key).setScale(2).setDepth(7);
     this.addBlock(this.oneWay, x, y - 12, 184, 16, true);
   }
 
@@ -389,7 +575,7 @@ export class PlayScene extends Phaser.Scene {
 
   private addPickup(x: number, y: number, kind: PickupKind): Pickup {
     const key = kind === 'dumbbell' ? 'obj/dumbbell' : `obj/${kind}`;
-    const s = this.add.sprite(x, y, key).setScale(kind === 'dumbbell' ? 2 : 1.8).setDepth(9).play(`obj-${kind}`);
+    const s = this.add.sprite(x, y, key).setScale(kind === 'dumbbell' || kind === 'meat' ? 2 : 1.8).setDepth(9).play(`obj-${kind}`);
     this.tweens.add({ targets: s, y: y - 8, yoyo: true, repeat: -1, duration: 700 + Math.random() * 300, ease: 'Sine.inOut' });
     const p = { sprite: s, kind };
     this.pickups.push(p);
@@ -435,7 +621,8 @@ export class PlayScene extends Phaser.Scene {
     if (this.combo > 0 && now > this.comboUntil) this.combo = 0;
     if (!this.lowHpWarned && this.hero.hp > 0 && this.hero.hp < 30) {
       this.lowHpWarned = true;
-      this.say('chad', Math.random() < 0.35 ? CHEAT_HINTS[0]! : CHAD_LOW_HP);
+      const r = Math.random();
+      this.say('chad', r < 0.3 ? CHEAT_HINTS[0]! : r < 0.7 ? this.pickRoast('low-hp', now, true) ?? CHAD_LOW_HP : CHAD_LOW_HP);
     }
     if (this.hero.hp >= 50) this.lowHpWarned = false;
     if (!this.gagSaid && this.phaseIndex === 0 && this.hero.x > 560) {
@@ -454,6 +641,20 @@ export class PlayScene extends Phaser.Scene {
 
   private updateSpawns(now: number): void {
     const hero = this.hero;
+    // Level 2: a steady trickle of extra enemies on top of the placed groups.
+    const trickle = this.phaseDef.trickle;
+    // Never during the final wave: the wave only ends once nothing is left alive or queued.
+    if (trickle && this.mode === 'play' && now > this.nextTrickleAt) {
+      if (this.nextTrickleAt === 0) this.nextTrickleAt = now + 4000;
+      else {
+        this.nextTrickleAt = now + trickle.everyMs * Phaser.Math.FloatBetween(0.75, 1.25);
+        const alive = this.enemies.filter((e) => e.alive).length;
+        if (alive + this.spawnQueue.length < this.phaseDef.maxAlive) {
+          const kind = Phaser.Utils.Array.GetRandom(trickle.kinds);
+          this.spawnQueue.push({ kind, side: Math.random() < 0.65 ? 'right' : 'left' });
+        }
+      }
+    }
     if (this.mode === 'play') {
       const group = this.phaseDef.groups[this.groupIndex];
       if (group && hero.x > group.at - 260) {
@@ -475,7 +676,7 @@ export class PlayScene extends Phaser.Scene {
       if (alive < this.phaseDef.maxAlive) {
         const next = this.spawnQueue.shift()!;
         this.spawnEnemy(next.kind, next.side, next.reinforcement ?? false);
-        this.nextSpawnAt = now + (this.mode === 'play' ? 350 : 650);
+        this.nextSpawnAt = now + (this.mode === 'play' ? 350 : 280);
       }
     }
   }
@@ -515,16 +716,44 @@ export class PlayScene extends Phaser.Scene {
     this.mode = 'wave';
     this.cameras.main.setBounds(this.arenaLeft, 0, this.arenaRight - this.arenaLeft, H);
     this.physics.world.setBounds(this.arenaLeft, -800, this.arenaRight - this.arenaLeft, H + 800);
-    this.events.emit('banner', 'FINAL WAVE', 'The whole forest is mad at you', '');
+    this.events.emit('banner', 'FINAL WAVE', isMountain(this.phaseDef.env) ? 'The whole mountain is mad at you' : 'The whole forest is mad at you', '');
     sfx.charge();
+    // Leftover walk-phase spawns that never arrived are dropped; the wave replaces them.
+    this.spawnQueue = [];
+    this.nextSpawnAt = 0;
+    // Stragglers outside the arena would block the cap and the door: drop them in from the sky.
+    for (const e of this.enemies) if (e.alive && !this.inArena(e)) this.dropIntoArena(e);
     for (const kind of this.phaseDef.finalWave) this.spawnQueue.push({ kind, side: 'sky' });
   }
 
+  private inArena(e: Enemy): boolean {
+    return e.x > this.arenaLeft + 20 && e.x < this.arenaRight - 20 && e.y < GROUND_Y + 60;
+  }
+
+  private dropIntoArena(e: Enemy): void {
+    const x = Phaser.Math.Clamp(this.hero.x + Phaser.Math.Between(-380, 380), this.arenaLeft + 100, this.arenaRight - 100);
+    e.sprite.setPosition(x, -120);
+    e.body.reset(x, -120);
+    this.fx.vapor(x, GROUND_Y, 1.1);
+  }
+
+  /** Once a second in the arena: any enemy out of bounds or stuck gets dropped back in. */
+  private rescueStragglers(now: number): void {
+    if (now < this.nextRescueAt) return;
+    this.nextRescueAt = now + 1000;
+    if (this.mode !== 'wave' && this.mode !== 'boss') return;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (!this.inArena(e)) this.dropIntoArena(e);
+    }
+  }
+
   private updateMode(): void {
+    this.rescueStragglers(this.time.now);
     const aliveCount = this.enemies.filter((e) => e.alive).length;
     if (this.mode === 'wave' && this.spawnQueue.length === 0 && aliveCount === 0) {
-      if (this.phaseIndex < PHASES.length - 1) this.openDoor();
-      else this.startBoss();
+      if (this.phaseDef.boss) this.startBoss();
+      else this.openDoor();
     }
     if (this.mode === 'cleared' && Math.abs(this.hero.x - this.door.x) < 46 && this.hero.grounded && this.hero.alive) {
       this.nextPhase();
@@ -538,8 +767,9 @@ export class PlayScene extends Phaser.Scene {
     this.tweens.add({ targets: this.doorGlow, alpha: 0.55, duration: 600 });
     sfx.door();
     sfx.fanfare();
-    this.events.emit('banner', 'AREA CLEARED', 'Walk into the red door', '');
-    this.time.delayedCall(1200, () => this.say('chad', PHASE_CLEAR[this.phaseIndex] ?? ''));
+    const nextLevel = PHASES[this.phaseIndex + 1]?.level ?? this.phaseDef.level;
+    this.events.emit('banner', nextLevel > this.phaseDef.level ? `LEVEL ${nextLevel} UNLOCKED` : 'AREA CLEARED', 'Walk into the red door', '');
+    if (!this.phaseDef.boss) this.time.delayedCall(1200, () => this.say('chad', PHASE_CLEAR[this.phaseIndex] ?? ''));
     this.addScore(1000 * this.phaseDef.id, this.door.x, GROUND_Y - 220, 'CLEAR BONUS');
   }
 
@@ -565,9 +795,18 @@ export class PlayScene extends Phaser.Scene {
   private startBoss(): void {
     this.mode = 'boss-enter';
     sfx.stopMusic();
-    this.events.emit('banner', 'WARNING', 'Something HUGE approaches', '');
-    this.boss = new Boss(this, this.arenaRight + 260);
+    if (this.phaseDef.boss === 'hunter') {
+      this.events.emit('banner', 'WARNING', 'Something is hunting you', '');
+      this.boss = new Hunter(this, this.arenaRight + 300);
+    } else {
+      this.events.emit('banner', 'WARNING', 'Something HUGE approaches', '');
+      this.boss = new Boss(this, this.arenaRight + 260);
+    }
     this.time.delayedCall(1200, () => this.boss?.enter(this.arenaRight - 300));
+  }
+
+  private get hunting(): boolean {
+    return this.boss instanceof Hunter;
   }
 
   onBossArrived(): void {
@@ -575,30 +814,37 @@ export class PlayScene extends Phaser.Scene {
     this.hero.enterCutscene();
     this.hero.facing = 1;
     this.hero.sprite.setFlipX(false);
-    this.events.emit('bossbar', true);
-    this.runScript(BOSS_INTRO, true, (line, i) => {
-      if (line.who === 'chad' && i === BOSS_INTRO.length - 1) this.hero.reveal();
+    const hunter = this.hunting;
+    const intro = hunter ? HUNTER_INTRO : BOSS_INTRO;
+    this.events.emit('bossbar', true, hunter ? 'THE HUNTER' : 'DARK GIGA CHAD');
+    this.runScript(intro, true, (line, i) => {
+      if (line.who === 'chad' && i === intro.length - 1) this.hero.reveal();
     }, () => {
       this.mode = 'boss';
       this.hero.exitCutscene();
       this.boss?.startFight(this.time.now);
-      sfx.playMusic(3);
-      this.events.emit('banner', 'BOSS FIGHT', 'DARK GIGA CHAD', 'Jump over his stomp waves!');
+      sfx.playMusic(hunter ? 5 : 3);
+      this.events.emit('banner', 'BOSS FIGHT', hunter ? 'THE HUNTER' : 'DARK GIGA CHAD',
+        hunter ? 'Jump his leap shockwave. Keep out of axe range!' : 'Jump over his stomp waves!');
     });
   }
 
   bossSummon(): void {
     if (this.mode !== 'boss' || !this.boss?.alive) return;
     const alive = this.enemies.filter((e) => e.alive && e.reinforcement).length;
-    const room = BOSS.maxReinforcements - alive;
+    const hunter = this.hunting;
+    const room = (hunter ? HUNTER.maxReinforcements : BOSS.maxReinforcements) - alive;
     if (room <= 0) return;
-    this.say('boss', Phaser.Utils.Array.GetRandom(BOSS_SUMMON_LINES));
-    const squad: EnemyKind[] = Phaser.Utils.Array.Shuffle([T, K, C, D, T]).slice(0, Math.min(room, 4));
+    if (hunter) this.say('hunter', Phaser.Utils.Array.GetRandom(HUNTER_SUMMON_LINES));
+    else this.say('boss', Phaser.Utils.Array.GetRandom(BOSS_SUMMON_LINES));
+    const pool: EnemyKind[] = hunter ? [G, R, G, R] : [T, K, C, D, T];
+    const squad: EnemyKind[] = Phaser.Utils.Array.Shuffle(pool).slice(0, Math.min(room, hunter ? 3 : 4));
     for (const kind of squad) this.spawnQueue.push({ kind, side: 'sky', reinforcement: true });
-    this.cameras.main.flash(250, 120, 40, 180);
+    this.cameras.main.flash(250, hunter ? 160 : 120, hunter ? 200 : 40, hunter ? 255 : 180);
   }
 
-  bossStompImpact(x: number): void {
+  /** Ground slam: a shockwave rolls out both ways. Jump over it. */
+  bossStompImpact(x: number, dmg: number = BOSS.stompDamage * (this.phaseDef.dmgScale / 1.5), color = 0xa35ee0): void {
     sfx.stomp();
     this.cameras.main.shake(520, 0.03);
     const wave = this.add.sprite(x, GROUND_Y + 6, 'fx/shockwave', 0).setOrigin(0.5, 1).setScale(2.4, 2).setDepth(19);
@@ -606,8 +852,8 @@ export class PlayScene extends Phaser.Scene {
     wave.once('animationcomplete', () => wave.destroy());
     this.fx.dust(x - 80, GROUND_Y, 2.2);
     this.fx.dust(x + 80, GROUND_Y, 2.2);
-    this.fx.debris(x, GROUND_Y - 10, 0x6b4d8a, 22);
-    this.stompWave = { x, r: 40, hit: false, lastDust: 0 };
+    this.fx.debris(x, GROUND_Y - 10, color === 0xa35ee0 ? 0x6b4d8a : 0xdfeeff, 22);
+    this.stompWave = { x, r: 40, hit: false, lastDust: 0, dmg, color };
   }
 
   private updateStompWave(dt: number): void {
@@ -620,7 +866,7 @@ export class PlayScene extends Phaser.Scene {
       for (const side of [-1, 1]) {
         const px = w.x + side * w.r;
         this.fx.dust(px, GROUND_Y, 1.3);
-        const ring = this.add.ellipse(px, GROUND_Y, 40, 12, 0xa35ee0, 0.8).setDepth(19);
+        const ring = this.add.ellipse(px, GROUND_Y, 40, 12, w.color, 0.8).setDepth(19);
         this.tweens.add({ targets: ring, scaleX: 2, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
       }
     }
@@ -628,11 +874,12 @@ export class PlayScene extends Phaser.Scene {
     const d = Math.abs(hero.x - w.x);
     if (!w.hit && d >= prev && d <= w.r + 20) {
       w.hit = true;
+      const hunter = this.hunting;
       if (hero.grounded && hero.alive) {
-        hero.takeHit(BOSS.stompDamage * (this.phaseDef.dmgScale / 1.5), w.x, true);
-        if (hero.alive) this.say('chad', Phaser.Utils.Array.GetRandom(BOSS_STOMP_HIT));
-      } else if (hero.alive && Math.random() < 0.6) {
-        this.say('chad', Phaser.Utils.Array.GetRandom(BOSS_STOMP_MISS));
+        hero.takeHit(w.dmg, w.x, true);
+        if (hero.alive) this.say('chad', Phaser.Utils.Array.GetRandom(hunter ? HUNTER_LEAP_HIT : BOSS_STOMP_HIT));
+      } else if (hero.alive && Math.random() < (hunter ? 0.9 : 0.6)) {
+        this.say('chad', Phaser.Utils.Array.GetRandom(hunter ? HUNTER_LEAP_MISS : BOSS_STOMP_MISS));
         this.addScore(150, hero.x, hero.y - 180, 'DODGE');
       }
     }
@@ -641,7 +888,7 @@ export class PlayScene extends Phaser.Scene {
 
   onBossDamaged(before: number, after: number): void {
     this.bossHp = after;
-    for (const taunt of BOSS_TAUNTS) {
+    for (const taunt of this.hunting ? HUNTER_TAUNTS : BOSS_TAUNTS) {
       if (before > taunt.at && after <= taunt.at && !this.taunted.has(taunt.at)) {
         this.taunted.add(taunt.at);
         this.runScript(taunt.lines, false);
@@ -669,12 +916,26 @@ export class PlayScene extends Phaser.Scene {
       this.time.delayedCall(i * 160, () => this.fx.vapor(boss.x + Phaser.Math.Between(-90, 90), GROUND_Y, 2.4));
     }
     this.tweens.add({ targets: boss.container, alpha: 0, duration: 900, delay: 300 });
+    const hunter = this.hunting;
+    // More levels after this boss? Chad teases the next one and the door takes you there.
+    const more = this.phaseIndex < PHASES.length - 1;
+    const lines = hunter ? HUNTER_DEFEAT : more ? [...BOSS_DEFEAT, ...LEVEL_TWO_TEASE] : BOSS_DEFEAT;
     this.time.delayedCall(1400, () => {
       this.hero.enterCutscene();
       sfx.fanfare();
-      this.runScript(BOSS_DEFEAT, true, (line) => {
+      this.runScript(lines, true, (line) => {
         if (line.who === 'chad') this.hero.sprite.play('chad-flex');
-      }, () => this.finish(true));
+      }, () => {
+        if (!more) {
+          this.finish(true);
+          return;
+        }
+        this.addScore(5000, this.hero.x, GROUND_Y - 260, `LEVEL ${this.phaseDef.level} CLEAR`);
+        this.events.emit('bossbar', false);
+        this.hero.exitCutscene();
+        this.door.setVisible(true);
+        this.openDoor();
+      });
     });
   }
 
@@ -706,7 +967,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private bumpCombo(n: number): void {
+    const before = this.combo;
     this.combo += n;
+    if (Math.floor(this.combo / 6) > Math.floor(before / 6)) this.react('combo');
     this.comboUntil = this.time.now + 2200;
     this.events.emit('combo', this.combo);
   }
@@ -914,11 +1177,13 @@ export class PlayScene extends Phaser.Scene {
       this.tweens.add({ targets: s, y: s.y - 40, alpha: 0, scale: s.scale * 1.6, duration: 300, onComplete: () => s.destroy() });
       switch (p.kind) {
         case 'rice':
+          if (Math.random() < 0.3) this.react('pickup');
           this.hero.heal(PICKUP.riceHp, PICKUP.riceStamina);
           this.fx.floatText(s.x, s.y - 20, `+${PICKUP.riceHp}% HP`, '#7dff8a');
           sfx.pickup();
           break;
         case 'banana':
+          if (Math.random() < 0.3) this.react('pickup');
           this.hero.heal(PICKUP.bananaHp, PICKUP.bananaStamina);
           this.fx.floatText(s.x, s.y - 20, `+${PICKUP.bananaStamina}% POWER`, '#ffe14d');
           sfx.pickup();
@@ -927,6 +1192,12 @@ export class PlayScene extends Phaser.Scene {
           this.cash++;
           this.addScore(PICKUP.cashScore, s.x, s.y - 20);
           sfx.coin();
+          break;
+        case 'meat':
+          this.hero.heal(PICKUP.meatHp, PICKUP.meatStamina);
+          this.fx.floatText(s.x, s.y - 20, `+${PICKUP.meatHp}% HP/POWER`, '#ff9c6b');
+          sfx.pickup();
+          if (Math.random() < 0.6) this.say('chad', Phaser.Utils.Array.GetRandom(L2_PICKUP_MEAT));
           break;
         case 'dumbbell':
           this.addScore(PICKUP.dumbbellScore, s.x, s.y - 20, 'GOLDEN REP');
@@ -944,7 +1215,10 @@ export class PlayScene extends Phaser.Scene {
     for (const t of this.thorns) {
       const r = new Phaser.Geom.Rectangle(t.x - 56, t.y - 40, 112, 40);
       if (Phaser.Geom.Intersects.RectangleToRectangle(r, hb) && now > hero.invulnUntil) {
-        if (hero.takeHit(8 * this.phaseDef.dmgScale, t.x)) hero.body.setVelocityY(-520);
+        if (hero.takeHit(8 * this.phaseDef.dmgScale, t.x)) {
+          hero.body.setVelocityY(-520);
+          if (this.loud && Math.random() < 0.5) this.say('chad', Phaser.Utils.Array.GetRandom(L2_HAZARD));
+        }
       }
     }
     for (const s of this.springs) {
@@ -972,17 +1246,34 @@ export class PlayScene extends Phaser.Scene {
     const r = Math.random();
     if (!e.reinforcement || r < 0.3) {
       if (r < 0.28) this.addPickup(e.x, GROUND_Y - 30, 'cash');
-      else if (r < 0.36) this.addPickup(e.x, GROUND_Y - 30, 'banana');
+      else if (r < 0.36) this.addPickup(e.x, GROUND_Y - 30, this.loud ? 'meat' : 'banana');
       else if (r < 0.41) this.addPickup(e.x, GROUND_Y - 30, 'rice');
     }
-    if (Math.random() < 0.25) this.roast('victory');
+    if (this.loud) {
+      // Level 2: Chad roasts almost every kill.
+      if (Math.random() < 0.6) this.say('chad', Math.random() < 0.5 ? Phaser.Utils.Array.GetRandom(L2_KILL) : this.pickRoast('victory', this.time.now, true) ?? '');
+    } else {
+      // Level 1: roast the enemy that just got folded, or just gloat.
+      const r = Math.random();
+      if (r < 0.3) {
+        const line = this.enemyRoast(e.kind);
+        if (line) this.say('chad', line);
+      } else if (r < 0.55) this.roast('victory');
+    }
   }
 
   onHeroHurt(_pct: number): void {
     this.combo = 0;
-    if (Math.random() < 0.25) {
-      const line = this.pickRoast('hit', this.time.now);
-      this.say('chad', line ?? Phaser.Utils.Array.GetRandom(CHAD_HURT));
+    const now = this.time.now;
+    this.hurtTimes = this.hurtTimes.filter((t) => now - t < 8000).concat(now);
+    if (this.hurtTimes.length >= 3) {
+      this.hurtTimes = [];
+      this.react('hurt-lots');
+      return;
+    }
+    if (Math.random() < (this.loud ? 0.6 : 0.25)) {
+      const line = this.loud && Math.random() < 0.5 ? null : this.pickRoast('hit', this.time.now);
+      this.say('chad', line ?? Phaser.Utils.Array.GetRandom(this.loud ? L2_HURT : CHAD_HURT));
     }
   }
 
@@ -1018,7 +1309,12 @@ export class PlayScene extends Phaser.Scene {
   // -------------------------------------------------------------- dialogue
 
   roast(event: RoastEvent, force = false): void {
-    const chance = event === 'punch' || event === 'kick' ? 0.2 : event === 'jump' ? 0.25 : 1;
+    const base = event === 'punch' || event === 'kick' ? 0.2 : event === 'jump' ? 0.25 : 1;
+    const chance = this.loud ? Math.min(1, base * 3) : base;
+    if (event === 'idle' && Math.random() < 0.4) {
+      this.react('afk');
+      return;
+    }
     if (!force && Math.random() > chance) return;
     if (this.mode === 'boss-intro' || this.mode === 'boss-dead') return;
     // Now and then Chad "accidentally" leaks a cheat code.

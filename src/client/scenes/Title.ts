@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { FONT_BODY, FONT_TITLE, GROUND_Y, H, W } from '../config';
+import { FONT_BODY, FONT_TITLE, GROUND_Y, H, PHASES, W } from '../config';
 import { fetchInit } from '../systems/api';
 import { sfx } from '../systems/sfx';
 import type { PlayData } from './Play';
@@ -113,13 +113,13 @@ export class TitleScene extends Phaser.Scene {
     // Phase select for phases already reached.
     const reached = readReached();
     if (reached > 0) {
-      const labels = ['1', '2', '3'].slice(0, reached + 1);
-      const sel = this.add.text(20, 20, `PHASE SELECT: ${labels.join(' ')}`, {
+      const labels = PHASES.map((_, i) => String(i + 1)).slice(0, reached + 1);
+      const sel = this.add.text(20, 20, `PHASE SELECT: ${labels.join(" ")}  (4-5 = LEVEL 2)`, {
         fontFamily: FONT_TITLE, fontSize: '10px', color: '#ffe14d', stroke: '#1b1f1d', strokeThickness: 4,
       });
       void sel;
       labels.forEach((l, i) => {
-        this.input.keyboard?.on(`keydown-${['ONE', 'TWO', 'THREE'][i]}`, () => this.begin(Number(l) - 1));
+        this.input.keyboard?.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][i]}`, () => this.begin(Number(l) - 1));
       });
     }
     this.input.keyboard?.on('keydown-ENTER', () => this.begin(0));

@@ -8,8 +8,8 @@ export const GRAVITY = 1900;
 export const FONT_TITLE = '"Press Start 2P", monospace';
 export const FONT_BODY = '"Pixelify Sans", "Press Start 2P", monospace';
 
-export type EnemyKind = 'tentacle-alien' | 'horse-knight' | 'cyclops' | 'dragon-man';
-export const ENEMY_KINDS: EnemyKind[] = ['tentacle-alien', 'horse-knight', 'cyclops', 'dragon-man'];
+export type EnemyKind = 'tentacle-alien' | 'horse-knight' | 'cyclops' | 'dragon-man' | 'mountain-goat' | 'guardian-crow';
+export const ENEMY_KINDS: EnemyKind[] = ['tentacle-alien', 'horse-knight', 'cyclops', 'dragon-man', 'mountain-goat', 'guardian-crow'];
 
 /** Chad's numbers. Damage values are percent of the target's max health. */
 export const HERO = {
@@ -76,6 +76,9 @@ export const ENEMY: Record<EnemyKind, EnemyStat> = {
   'horse-knight': { name: 'Horse Knight', toughness: 2.2, speed: 150, attackRange: 170, minRange: 70, attackDamage: 9, cooldownMs: 2300, score: 200, bodyW: 70, bodyH: 120, heartY: 160 },
   cyclops: { name: 'Cyclops', toughness: 1.6, speed: 95, attackRange: 240, minRange: 120, attackDamage: 12, cooldownMs: 2600, score: 350, bodyW: 78, bodyH: 130, heartY: 172 },
   'dragon-man': { name: 'Dragon Man', toughness: 1.25, speed: 110, attackRange: 250, minRange: 110, attackDamage: 15, cooldownMs: 3300, score: 500, bodyW: 70, bodyH: 132, heartY: 172 },
+  // Level 2. The goat charges with its horns; the crow lunges with a spear.
+  'mountain-goat': { name: 'Mountain Goat', toughness: 2.0, speed: 175, attackRange: 210, minRange: 60, attackDamage: 11, cooldownMs: 2000, score: 300, bodyW: 84, bodyH: 92, heartY: 124 },
+  'guardian-crow': { name: 'Guardian Crow', toughness: 1.5, speed: 150, attackRange: 190, minRange: 60, attackDamage: 13, cooldownMs: 2200, score: 400, bodyW: 70, bodyH: 128, heartY: 168 },
 };
 
 export const BOSS = {
@@ -88,13 +91,28 @@ export const BOSS = {
   maxReinforcements: 5,
 };
 
+/** Level 2 boss: the Hunter. Damage is percent of Chad's health. */
+export const HUNTER = {
+  scale: 1,
+  axeDamage: 20,
+  kickDamage: 13,
+  leapDamage: 30,
+  hopSpeed: 260,
+  summonEveryMs: 15000,
+  maxReinforcements: 4,
+};
+
 export type SpawnGroup = { at: number; kinds: EnemyKind[]; side?: 'left' | 'right' | 'both' };
 
 export type PhaseDef = {
   id: number;
   name: string;
   subtitle: string;
-  env: 'least-jungle' | 'medium-jungle' | 'deep-jungle';
+  /** Level number shown in banners and the HUD. */
+  level: number;
+  /** Phase number inside its level. */
+  stage: number;
+  env: 'least-jungle' | 'medium-jungle' | 'deep-jungle' | 'mid-mountain' | 'snowy-summit';
   difficulty: string;
   length: number;
   dmgScale: number;
@@ -105,16 +123,26 @@ export type PhaseDef = {
   finalWave: EnemyKind[];
   tint: number;
   music: number;
+  /** Extra enemies on a timer while you walk (level 2), on top of the groups. */
+  trickle?: { everyMs: number; kinds: EnemyKind[] };
+  /** Boss that appears after the final wave. No boss: a door opens instead. */
+  boss?: 'dark-giga-chad' | 'hunter';
 };
+
+export const isMountain = (env: PhaseDef['env']) => env === 'mid-mountain' || env === 'snowy-summit';
 
 const T: EnemyKind = 'tentacle-alien';
 const K: EnemyKind = 'horse-knight';
 const C: EnemyKind = 'cyclops';
 const D: EnemyKind = 'dragon-man';
+const G: EnemyKind = 'mountain-goat';
+const R: EnemyKind = 'guardian-crow';
 
 export const PHASES: PhaseDef[] = [
   {
     id: 1,
+    level: 1,
+    stage: 1,
     name: 'PEACEFUL FOREST',
     subtitle: 'Medium. The locals think you are a myth.',
     env: 'least-jungle',
@@ -137,6 +165,8 @@ export const PHASES: PhaseDef[] = [
   },
   {
     id: 2,
+    level: 1,
+    stage: 2,
     name: 'MEDIUM FOREST',
     subtitle: 'Hard. The knights brought shields. Cute.',
     env: 'medium-jungle',
@@ -160,6 +190,8 @@ export const PHASES: PhaseDef[] = [
   },
   {
     id: 3,
+    level: 1,
+    stage: 3,
     name: 'DEEP FOREST',
     subtitle: 'Very hard. Something huge skipped zero leg days.',
     env: 'deep-jungle',
@@ -180,6 +212,69 @@ export const PHASES: PhaseDef[] = [
     finalWave: [T, T, K, K, C, C, D, D],
     tint: 0xdde6ff,
     music: 2,
+    boss: 'dark-giga-chad',
+  },
+  // ------------------------------------------------------------ LEVEL 2
+  {
+    id: 4,
+    level: 2,
+    stage: 1,
+    name: 'MID MOUNTAIN',
+    subtitle: 'Goats. Angry goats. Forest refugees show up now and then.',
+    env: 'mid-mountain',
+    difficulty: 'BRUTAL',
+    length: 8000,
+    dmgScale: 1.55,
+    speedScale: 1.2,
+    cooldownScale: 0.85,
+    maxAlive: 8,
+    // Mostly goats; level 1 enemies only trickle in (low spawn rate).
+    groups: [
+      { at: 800, kinds: [G, G, G] },
+      { at: 1500, kinds: [G, G, T], side: 'both' },
+      { at: 2200, kinds: [G, G, G, G] },
+      { at: 2900, kinds: [G, K, G], side: 'both' },
+      { at: 3600, kinds: [G, G, G] },
+      { at: 4300, kinds: [G, G, C, G], side: 'both' },
+      { at: 5000, kinds: [G, G, G, G] },
+      { at: 5700, kinds: [G, T, G, G], side: 'both' },
+      { at: 6300, kinds: [G, G, G, G, G] },
+    ],
+    trickle: { everyMs: 3200, kinds: [G, G, G, G, G, T, K] },
+    finalWave: [G, G, G, T, G, G, K, G, G, G, C, G],
+    tint: 0xffffff,
+    music: 4,
+  },
+  {
+    id: 5,
+    level: 2,
+    stage: 2,
+    name: 'SNOWY SUMMIT',
+    subtitle: 'Thin air. Crows with spears. Someone with an axe is waiting.',
+    env: 'snowy-summit',
+    difficulty: 'INSANE',
+    length: 8400,
+    dmgScale: 1.7,
+    speedScale: 1.25,
+    cooldownScale: 0.8,
+    maxAlive: 8,
+    // Crows + goats; level 1 enemies only trickle in (low spawn rate).
+    groups: [
+      { at: 800, kinds: [R, G, R] },
+      { at: 1500, kinds: [R, R, G], side: 'both' },
+      { at: 2200, kinds: [G, R, T, R] },
+      { at: 2900, kinds: [R, G, G, R], side: 'both' },
+      { at: 3600, kinds: [R, R, K, G] },
+      { at: 4300, kinds: [G, R, G, R], side: 'both' },
+      { at: 5000, kinds: [R, R, R, G] },
+      { at: 5700, kinds: [R, G, D, R], side: 'both' },
+      { at: 6500, kinds: [R, R, G, G, R] },
+    ],
+    trickle: { everyMs: 2800, kinds: [R, R, R, G, G, G, T, C] },
+    finalWave: [R, G, R, G, C, R, G, R, R, G, D, R],
+    tint: 0xeef4ff,
+    music: 4,
+    boss: 'hunter',
   },
 ];
 
@@ -190,4 +285,6 @@ export const PICKUP = {
   bananaHp: 25,
   cashScore: 50,
   dumbbellScore: 250,
+  meatHp: 35,
+  meatStamina: 35,
 };

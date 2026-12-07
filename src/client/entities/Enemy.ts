@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { ENEMY, type EnemyKind, type EnemyStat } from '../config';
-import { attackDuration, sampleAttack } from './enemyAttacks';
+import { attackDuration, isCharger, sampleAttack } from './enemyAttacks';
 import { sfx } from '../systems/sfx';
 import { ENEMY_PANIC } from '../data/script';
 import type { PlayScene } from '../scenes/Play';
@@ -157,6 +157,8 @@ export class Enemy {
     this.sprite.anims.stop();
     this.sprite.setTexture(`enemy/${this.kind}-attack`, 0);
     if (this.kind === 'dragon-man') this.play.fx.shout(this.x, this.y - this.stat.heartY - 26, 'FWOOOSH!');
+    if (this.kind === 'mountain-goat') this.play.fx.shout(this.x, this.y - this.stat.heartY - 26, 'BAAAA!');
+    if (this.kind === 'guardian-crow') this.play.fx.shout(this.x, this.y - this.stat.heartY - 26, 'CAW!');
   }
 
   private updateAttack(sec: number): void {
@@ -167,7 +169,7 @@ export class Enemy {
       remaining -= step;
       this.attackT += step;
       const pose = sampleAttack(this.kind, this.attackT);
-      if (this.kind === 'horse-knight') {
+      if (isCharger(this.kind)) {
         this.sprite.x = this.attackX + this.facing * pose.travel;
         this.body.reset(this.sprite.x, this.sprite.y);
       }
@@ -200,7 +202,7 @@ export class Enemy {
             this.lastBurn = this.attackT;
             this.play.hero.takeHit(dmg * 0.3, this.x, false, true);
           } else {
-            this.play.hero.takeHit(dmg, this.x, this.kind === 'horse-knight');
+            this.play.hero.takeHit(dmg, this.x, this.kind === 'horse-knight' || this.kind === 'mountain-goat');
           }
           if (this.kind === 'cyclops') {
             this.effect.setVisible(false);

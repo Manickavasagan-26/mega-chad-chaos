@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { FONT_BODY, FONT_TITLE, GROUND_Y, H, PHASES, W } from '../config';
+import { FONT_BODY, FONT_TITLE, GROUND_Y, H, PHASES, W, isMountain } from '../config';
 import { submitRun } from '../systems/api';
 import { sfx } from '../systems/sfx';
 import type { PlayData } from './Play';
@@ -32,7 +32,9 @@ export class EndScene extends Phaser.Scene {
     const d = this.data0;
     const env = PHASES[d.phase]?.env ?? 'least-jungle';
     this.cameras.main.fadeIn(500);
-    this.add.tileSprite(0, 0, 480, 240, `env/${env}/bg`).setOrigin(0).setScale(2).setTint(d.won ? 0xffffff : 0x8a7a9a);
+    // Jungle backdrops are 480x240 pixel art (shown 2x); mountain ones are painted at 540 px.
+    const bg = isMountain(env) ? this.add.tileSprite(0, 0, W, H, `env/${env}/bg`) : this.add.tileSprite(0, 0, 480, 240, `env/${env}/bg`).setScale(2);
+    bg.setOrigin(0).setTint(d.won ? 0xffffff : 0x8a7a9a);
     this.add.tileSprite(0, GROUND_Y, W / 2, 36, `env/${env}/block`).setOrigin(0).setScale(2);
     this.add.rectangle(W / 2, H / 2, W, H, 0x0b0f0d, 0.45);
 
@@ -59,22 +61,29 @@ export class EndScene extends Phaser.Scene {
       fontFamily: FONT_TITLE, fontSize: '54px', color: d.won ? '#ffd34a' : '#ff5a5a', stroke: '#1b1f1d', strokeThickness: 12,
     }).setOrigin(0.5).setShadow(6, 6, '#3a1400', 0, true, true).setScale(0);
     this.tweens.add({ targets: title, scale: 1, duration: 500, ease: 'Back.out' });
-    this.add.text(W / 2, 150, d.won ? 'Dark Giga Chad has left the game. Chad has not.' : 'Even legends need a rest day. Not a long one.', {
+    const lose = PHASES[d.phase]?.level === 2 ? 'K.O. on a mountain. The goats will never let you forget this.' : 'Even legends need a rest day. Not a long one.';
+    this.add.text(W / 2, 150, d.won ? 'The Hunter got hunted. Mountain conquered. Go touch grass, player.' : lose, {
       fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '22px', color: '#ffffff', stroke: '#1b1f1d', strokeThickness: 5,
     }).setOrigin(0.5);
+
+    if (d.won) {
+      this.add.text(W / 2, 182, 'LEVEL 3 only gets made if this game HITS. Upvote + comment!', {
+        fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '18px', color: '#ffd34a', stroke: '#1b1f1d', strokeThickness: 5,
+      }).setOrigin(0.5);
+    }
 
     const secs = Math.floor(d.elapsedMs / 1000);
     const lines = [
       `SCORE   ${d.score}`,
       `KOs     ${d.kills}`,
       `CASH    $${d.cash}`,
-      `PHASE   ${d.phase + 1} / ${PHASES.length}`,
+      `LEVEL   ${PHASES[d.phase]?.level ?? 1}-${PHASES[d.phase]?.stage ?? 1}`,
       `TIME    ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`,
     ];
-    this.add.text(W / 2 - 120, 196, lines.join('\n'), {
+    this.add.text(W / 2 - 120, 214, lines.join('\n'), {
       fontFamily: FONT_TITLE, fontSize: '14px', color: '#ffffff', stroke: '#1b1f1d', strokeThickness: 5, lineSpacing: 10,
     });
-    const status = this.add.text(W / 2 + 150, 196, 'Saving run...', {
+    const status = this.add.text(W / 2 + 150, 214, 'Saving run...', {
       fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '18px', color: '#cfe8d6', stroke: '#1b1f1d', strokeThickness: 4,
     });
     if (d.cheated) {

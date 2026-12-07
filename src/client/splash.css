@@ -60,7 +60,7 @@ body {
   width: 256px;
   height: 192px;
   bottom: 52px;
-  background: url('/assets/enemies/tentacle-alien-idle.png') 0 0 / 2048px 192px no-repeat;
+  background: url('/assets/enemies/tentacle-alien/idle.png') 0 0 / 2048px 192px no-repeat;
   animation: tent 1.6s steps(8) infinite, shiver 0.12s linear infinite;
 }
 
