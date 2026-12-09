@@ -218,6 +218,8 @@ mega-chad-chaos/
 
 Save the file and the game reloads in your browser.
 
+📘 **Want to keep building the game?** Read the full **[Developer Guide](DEVELOPMENT.md)**.
+
 ---
 
 ## 🧰 Built with
