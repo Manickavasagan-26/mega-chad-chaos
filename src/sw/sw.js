@@ -17,35 +17,38 @@ function keyFor(url) {
   return hash ? new URL(`${path}?v=${hash}`, scope).href : null;
 }
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
-  // The page's own files (code, styles, fonts, icons) load before this worker takes control,
-  // so store them now. Usually served from the browser's HTTP cache, so no second download.
-  // Game images are stored as the game requests them.
-  const shell = Object.keys(MANIFEST).filter((p) => !(p.startsWith('assets/') && p.endsWith('.png')));
-  event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      Promise.allSettled(
-        shell.map(async (path) => {
-          const key = keyFor(new URL(path, scope));
-          if (!key || (await cache.match(key))) return;
-          const res = await fetch(new URL(path, scope));
-          if (res.ok) await cache.put(key, res);
-        }),
-      ),
-    ),
-  );
 });
+
+/**
+ * The page's own files (code, styles, fonts, icons) load before this worker takes control,
+ * so store them after activating. Usually served from the browser's HTTP cache, so no second
+ * download. Game images are stored as the game requests them.
+ */
+async function storeShell(cache) {
+  const shell = Object.keys(MANIFEST).filter((p) => !(p.startsWith('assets/') && p.endsWith('.png')));
+  await Promise.allSettled(
+    shell.map(async (path) => {
+      const key = keyFor(new URL(path, scope));
+      if (!key || (await cache.match(key))) return;
+      const res = await fetch(new URL(path, scope));
+      if (res.ok) await cache.put(key, res);
+    }),
+  );
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      // Take control first, so the game's downloads on this visit are stored too.
+      await self.clients.claim();
       // Drop files from older deploys whose content changed or that no longer exist.
       const valid = new Set(Object.entries(MANIFEST).map(([p, h]) => new URL(`${p}?v=${h}`, scope).href));
       const cache = await caches.open(CACHE);
       const keys = await cache.keys();
       await Promise.all(keys.filter((req) => !valid.has(req.url)).map((req) => cache.delete(req)));
-      await self.clients.claim();
+      await storeShell(cache);
     })(),
   );
 });
