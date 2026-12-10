@@ -106,7 +106,7 @@ export class TitleScene extends Phaser.Scene {
       if (!this.scene.isActive()) return;
       stats.setText(`BEST ${init.stats.best}   TOTAL KOs ${init.stats.totalKills}   WINS ${init.stats.wins}`);
       if (init.leaderboard.length) {
-        board.setText(['TOP CHADS', ...init.leaderboard.slice(0, 5).map((e, i) => `${i + 1}. ${e.name}  ${e.score}`)].join('\n'));
+        board.setText(['YOUR BEST', String(init.stats.best)].join('\n'));
       }
     });
 

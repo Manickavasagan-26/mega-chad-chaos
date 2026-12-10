@@ -215,7 +215,7 @@ export const FOURTH_WALL: string[] = [
   'Sprint with C. Or Shift. The dev could not decide, so you get both.',
   'This text box covers part of the screen. Sorry. Actually no. Read my wisdom.',
   'If you die here I will tell everyone it was your Wi-Fi. Our secret.',
-  'The leaderboard is real. Your score is public. Your mom can see it. No pressure.',
+  'Your best score is saved. Your mom can see it. No pressure.',
   'I see you thinking about closing this. Do not even think about it.',
   'They gave me a Level 2 but not a protein budget. Typical hackathon.',
   'Somebody tell the goats this is a family game. They keep headbutting below the belt.',

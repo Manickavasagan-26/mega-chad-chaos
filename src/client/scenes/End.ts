@@ -87,11 +87,10 @@ export class EndScene extends Phaser.Scene {
       fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '18px', color: '#cfe8d6', stroke: '#1b1f1d', strokeThickness: 4,
     });
     if (d.cheated) {
-      status.setText(['CHEATS USED', 'Score not posted.', 'Chad saw that.'].join('\n')).setColor('#ffd34a');
+      status.setText(['CHEATS USED', 'Score not saved.', 'Chad saw that.'].join('\n')).setColor('#ffd34a');
     } else void submitRun({ score: d.score, kills: d.kills, phase: d.phase, won: d.won, timeMs: d.elapsedMs }).then((res) => {
       if (!this.scene.isActive()) return;
-      const top = res.leaderboard.filter((e) => e.score > 0).slice(0, 5).map((e, i) => `${i + 1}. ${e.name}  ${e.score}`);
-      status.setText([res.newBest ? 'NEW PERSONAL BEST!' : `Best: ${res.stats.best}`, `Lifetime KOs: ${res.stats.totalKills}`, '', 'TOP CHADS', ...top].join('\n'));
+      status.setText([res.newBest ? 'NEW PERSONAL BEST!' : `Best: ${res.stats.best}`, `Lifetime KOs: ${res.stats.totalKills}`, `Runs: ${res.stats.runs}   Wins: ${res.stats.wins}`].join('\n'));
       if (res.newBest) status.setColor('#ffd34a');
     });
 

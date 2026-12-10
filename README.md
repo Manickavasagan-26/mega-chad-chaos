@@ -4,7 +4,7 @@
 
 # 💪 MEGA CHAD CHAOS 💪
 
-### A pixel-art fighting game you play inside a Reddit post.<br/>The hero roasts the enemies, the boss, the developer… and **you**.
+### A pixel-art fighting game you play in your browser.<br/>The hero roasts the enemies, the boss, the developer… and **you**.
 
 <a href="https://github.com/Manickavasagan-26/mega-chad-chaos/stargazers"><img src="https://img.shields.io/github/stars/Manickavasagan-26/mega-chad-chaos?style=for-the-badge&logo=github&color=ffd34a&labelColor=1b1f1d" alt="GitHub stars" /></a>
 <a href="https://www.reddit.com/r/the_mega_chad_cha_dev/"><img src="https://img.shields.io/badge/PLAY%20ON-REDDIT-ff4500?style=for-the-badge&logo=reddit&logoColor=white&labelColor=1b1f1d" alt="Play on Reddit" /></a>
@@ -179,20 +179,25 @@ Chad knows all of this, and he jokes about it during the game. 😂
 git clone https://github.com/Manickavasagan-26/mega-chad-chaos.git
 cd mega-chad-chaos
 npm install
-npm run local
+npm run dev
 ```
 
-Then open **http://localhost:5173/game.html** in your browser. That's it. No Reddit account needed.
+Then open **http://localhost:5173** in your browser. That's it. No account needed. Your best score and stats are saved in your browser.
 
 ### 📜 Useful commands
 
 | I want to… | Command |
 | --- | --- |
-| Play it on my computer | `npm run local` |
+| Play it on my computer | `npm run dev` |
+| Build the website | `npm run build` (output in `dist/`) |
+| Test the built website | `npm run preview` |
 | Check the code for mistakes | `npm run type-check` and `npm run lint` |
-| Log in to Reddit's developer tools | `npm run login` (if that fails: `npx devvit login --copy-paste`) |
-| Test it on my own Reddit test page | `npm run dev` |
-| Upload it to Reddit | `npm run deploy` |
+
+### 🌐 Put it online (Vercel, free)
+
+This is a static website with no server. Import the repo in [Vercel](https://vercel.com/new) and press Deploy. `vercel.json` already sets the build command and the `dist` folder.
+
+The Reddit (Devvit) version lives on the `reddit` branch.
 
 ---
 
@@ -206,10 +211,9 @@ mega-chad-chaos/
 │   ├── entities/        🦸 Chad, enemies and bosses
 │   ├── systems/         🔧 controls, sounds, effects, secret codes
 │   └── data/            🎤 Chad's jokes and boss conversations
-├── src/server/          🖥️ saves scores to the leaderboard
 ├── public/assets/       🖼️ all the pictures
 ├── tools/               🐍 art helper scripts
-└── devvit.json          📺 Reddit app settings
+└── vercel.json          🌐 Vercel hosting settings
 ```
 
 **Want to change the game?**
@@ -224,7 +228,7 @@ Save the file and the game reloads in your browser.
 
 ## 🧰 Built with
 
-[Phaser 4](https://phaser.io) · TypeScript · [Vite](https://vitejs.dev) · [Reddit Devvit](https://developers.reddit.com) · [Hono](https://hono.dev) · Redis · WebAudio · Python
+[Phaser 4](https://phaser.io) · TypeScript · [Vite](https://vitejs.dev) · WebAudio · Python
 
 ---
 

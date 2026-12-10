@@ -46,7 +46,7 @@ async function boot(): Promise<void> {
   const unlock = () => sfx.unlock();
   window.addEventListener('keydown', unlock);
   window.addEventListener('pointerdown', unlock);
-  // Keep arrow keys / space from scrolling the Reddit page around the iframe.
+  // Keep arrow keys / space from scrolling the page.
   window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   });
