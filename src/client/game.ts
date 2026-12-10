@@ -31,15 +31,44 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [Preloader, TitleScene, PlayScene, HudScene, EndScene],
 };
 
+/**
+ * Register the service worker (src/sw/sw.js) so game files are stored on the device.
+ * On a first visit, wait briefly until it controls the page, so this visit's downloads get stored too.
+ * Returns true when this visit already had the worker, i.e. files come from the device.
+ */
+async function setupOfflineCache(): Promise<boolean> {
+  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return false;
+  const returning = !!navigator.serviceWorker.controller;
+  try {
+    await navigator.serviceWorker.register('./sw.js');
+    if (!navigator.serviceWorker.controller) {
+      await Promise.race([
+        new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
+    }
+  } catch {
+    // no worker: the game still works, it just downloads every visit
+  }
+  return returning;
+}
+
 async function boot(): Promise<void> {
   // Make sure the pixel fonts are ready before Phaser rasterises any text.
-  try {
-    await Promise.all([
+  const [returning] = await Promise.all([
+    setupOfflineCache(),
+    Promise.all([
       document.fonts.load('16px "Press Start 2P"'),
       document.fonts.load('16px "Pixelify Sans"'),
-    ]);
-  } catch {
-    // fonts are cosmetic; continue with fallbacks
+    ]).catch(() => {
+      // fonts are cosmetic; continue with fallbacks
+    }),
+  ]);
+  const hint = document.querySelector<HTMLElement>('[data-hint]');
+  if (hint) {
+    hint.textContent = returning
+      ? '⚡ Game saved on your device: it loads fast and even works offline.'
+      : 'First visit: the game downloads once and is saved on your device, so next time it loads fast.';
   }
   const game = new Phaser.Game(config);
   if (import.meta.env.DEV) (window as unknown as { __mcc: Phaser.Game }).__mcc = game;

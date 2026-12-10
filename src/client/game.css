@@ -454,3 +454,12 @@ kbd {
     align-items: flex-start;
   }
 }
+
+.hint-save {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.hint-save:empty {
+  display: none;
+}
