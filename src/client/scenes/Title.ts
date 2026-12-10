@@ -177,7 +177,7 @@ export class TitleScene extends Phaser.Scene {
       ? [
           ['◀ ▶', 'Move'],
           ['▲ LIFT', 'Jump, or lift a crate'],
-          ['RUN', 'Sprint (uses power)'],
+          ['RUN', 'Tap to toggle sprint (uses power)'],
           ['Z / X', 'Punch / kick. Hold for a power move'],
           ['LEG DAY', 'Hold for the Leg Day quake leap'],
           ['S FLEX', 'Stun nearby enemies'],

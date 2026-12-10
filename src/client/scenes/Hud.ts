@@ -42,6 +42,8 @@ export class HudScene extends Phaser.Scene {
   private pauseLayer!: Phaser.GameObjects.Container;
   private help: Phaser.GameObjects.Container | null = null;
   private touch = false;
+  /** Touch RUN is a toggle: tap once to keep sprinting, tap again to walk. */
+  private runOn = false;
   private bossBarY = H - 34;
 
   constructor() {
@@ -57,6 +59,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.queue = [];
     this.current = null;
+    this.runOn = false;
     this.bossVisible = false;
     this.g = this.add.graphics();
 
@@ -400,6 +403,7 @@ export class HudScene extends Phaser.Scene {
     if (this.scene.isPaused('Play')) {
       this.scene.resume('Play');
       this.pauseLayer.setVisible(false);
+      if (this.runOn) this.play.controls.setVirtual('sprint', true);
     } else if (this.scene.isActive('Play')) {
       this.scene.pause('Play');
       this.play.controls.clearVirtual();
@@ -437,11 +441,21 @@ export class HudScene extends Phaser.Scene {
         c.setFillStyle(IDLE, 0.5);
         btn.setScale(1);
       };
+      if (action === 'sprint') {
+        // Holding RUN and an arrow at once is awkward on glass, so RUN toggles.
+        c.on('pointerdown', () => {
+          this.runOn = !this.runOn;
+          if (this.runOn) press();
+          else release();
+          btn.setScale(1);
+        });
+        return;
+      }
       c.on('pointerdown', press);
       c.on('pointerup', release);
       c.on('pointerout', release);
     };
-    // Left thumb: arrow-key cross. ▲ sits between ◀ and ▶; RUN next to ▶ for the run combo.
+    // Left thumb: arrow-key cross. ▲ sits between ◀ and ▶; RUN beside ▶ is a toggle.
     make(76, H - 80, 46, '◀', '', 'left');
     make(196, H - 80, 46, '▶', '', 'right');
     make(136, H - 178, 42, '▲', 'LIFT', 'up');
