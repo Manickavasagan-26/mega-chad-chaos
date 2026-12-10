@@ -68,15 +68,10 @@ a {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--accent);
-  font-family: 'Press Start 2P', monospace;
-  font-size: 10px;
+  display: block;
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
 }
 
 .nav-links {
