@@ -8,6 +8,8 @@ const CHAD_SHEETS = [
 ];
 const ENEMY_ACTIONS = ['idle', 'walk', 'jump', 'fly', 'fall', 'stand', 'hit', 'death', 'attack'];
 const ZONES = ['least-jungle', 'medium-jungle', 'deep-jungle', 'mid-mountain', 'snowy-summit'];
+// Painted backgrounds stored as WebP by tools/optimize_pngs.py (keep in sync with WEBP_BACKGROUNDS there).
+const WEBP_BG = new Set(['mid-mountain', 'snowy-summit']);
 const PROFILES = [
   'chad-revealed', 'tentacle-alien', 'horse-knight', 'cyclops', 'dragon-man', 'dark-giga-chad',
   'hunter', 'mountain-goat', 'guardian-crow',
@@ -88,7 +90,7 @@ export function preloadAll(scene: Phaser.Scene): void {
   }
   for (const [key, path] of IMAGES) load.image(key, path);
   for (const zone of ZONES) {
-    load.image(`env/${zone}/bg`, `env/${zone}/background.png`);
+    load.image(`env/${zone}/bg`, `env/${zone}/background.${WEBP_BG.has(zone) ? 'webp' : 'png'}`);
     load.image(`env/${zone}/block`, `env/${zone}/block.png`);
   }
   for (const id of PROFILES) load.image('profile/' + id, `profiles/${id}.png`);
