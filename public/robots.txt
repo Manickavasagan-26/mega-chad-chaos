@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://manickavasagan-26.github.io/mega-chad-chaos/sitemap.xml

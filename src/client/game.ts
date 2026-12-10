@@ -50,6 +50,29 @@ async function boot(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   });
+  setupPage();
+}
+
+/** Landing-page extras around the canvas: fullscreen button and live GitHub star count. */
+function setupPage(): void {
+  const app = document.getElementById('app');
+  document.querySelector('[data-fullscreen]')?.addEventListener('click', () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void app?.requestFullscreen?.();
+  });
+
+  const starEl = document.querySelector<HTMLElement>('[data-stars]');
+  if (!starEl) return;
+  fetch('https://api.github.com/repos/Manickavasagan-26/mega-chad-chaos')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((repo: { stargazers_count?: number } | null) => {
+      if (typeof repo?.stargazers_count !== 'number') return;
+      starEl.textContent = repo.stargazers_count.toLocaleString();
+      starEl.hidden = false;
+    })
+    .catch(() => {
+      // star count is cosmetic
+    });
 }
 
 void boot();
