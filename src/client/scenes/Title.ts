@@ -195,7 +195,7 @@ export class TitleScene extends Phaser.Scene {
       card.add(this.add.text(-280, y, k, { fontFamily: FONT_TITLE, fontSize: '12px', color: '#ffe14d' }).setOrigin(0, 0.5));
       card.add(this.add.text(-110, y, v, { fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '19px', color: '#ffffff' }).setOrigin(0, 0.5));
     });
-    card.add(this.add.text(0, 102, 'Every move costs power. Eat rice and bananas to refill.', {
+    card.add(this.add.text(0, 102, 'Power moves cost power. Eat rice and bananas to refill.', {
       fontFamily: FONT_BODY, letterSpacing: 1, fontSize: '17px', color: '#ffb36b',
     }).setOrigin(0.5));
 

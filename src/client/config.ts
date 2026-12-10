@@ -23,7 +23,8 @@ export const HERO = {
   // Power comes back slowly; rice and bananas are the real refill.
   staminaRegen: 1.2,
   staminaRegenIdle: 2.5,
-  sprintDrain: 14,
+  // Sprinting costs very little power.
+  sprintDrain: 2,
   idleFlexMs: 5200,
   damage: {
     punch: 3,
@@ -37,11 +38,8 @@ export const HERO = {
     legDayBoss: 25,
     crate: 20,
   },
-  // Power cost per move, scaled to how strong the move is.
+  // Power cost per power move. Normal punches, kicks and jump kicks are free.
   cost: {
-    punch: 1.5,
-    kick: 3,
-    jumpKick: 4,
     comboShot: 12,
     powerPunch: 25,
     powerKick: 30,

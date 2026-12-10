@@ -260,7 +260,6 @@ export class Hero {
     this.punchDownAt = now;
     this.play.noteAttack();
     this.punchCount++;
-    this.drain(HERO.cost.punch);
     const hand = this.nextHand ? 'cross' : 'jab';
     this.nextHand = 1 - this.nextHand;
     this.finisher = this.punchCount >= 4 && this.stamina >= HERO.cost.comboShot;
@@ -278,7 +277,6 @@ export class Hero {
     this.kickDownAt = now;
     this.play.noteAttack();
     this.kickCount++;
-    this.drain(HERO.cost.kick);
     const leg = this.nextLeg ? 'rear-kick' : 'lead-kick';
     this.nextLeg = 1 - this.nextLeg;
     this.finisher = this.kickCount >= 3 && this.stamina >= HERO.cost.comboShot;
@@ -289,13 +287,7 @@ export class Hero {
     sfx.whoosh();
   }
 
-  /** Basic moves always work, but they still eat power (never below 0). */
-  private drain(cost: number): void {
-    this.stamina = Math.max(0, this.stamina - cost);
-  }
-
   private startAirKick(): void {
-    this.drain(HERO.cost.jumpKick);
     this.state = 'airkick';
     this.sprite.anims.timeScale = 1;
     this.anim('chad-jump-kick', false);

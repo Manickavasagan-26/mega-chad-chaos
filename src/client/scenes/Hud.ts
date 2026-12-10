@@ -411,33 +411,45 @@ export class HudScene extends Phaser.Scene {
 
   private buildTouchPad(): void {
     this.input.addPointer(4);
-    const make = (x: number, y: number, r: number, label: string, action: Action, color = 0xffffff) => {
-      const c = this.add.circle(x, y, r, 0x1b1f1d, 0.45).setStrokeStyle(3, color, 0.8).setDepth(80);
-      const t = this.add.text(x, y, label, { fontFamily: FONT_TITLE, fontSize: r > 34 ? '16px' : '11px', color: '#ffffff', align: 'center' })
-        .setOrigin(0.5).setDepth(81);
-      c.setInteractive();
+    const IDLE = 0x10201a;
+    // Each button: dark disc, coloured ring, big glyph and a small caption under it.
+    const make = (x: number, y: number, r: number, glyph: string, caption: string, action: Action, color = 0xffffff) => {
+      const ring = Phaser.Display.Color.IntegerToColor(color).rgba;
+      const c = this.add.circle(0, 0, r, IDLE, 0.5).setStrokeStyle(4, color, 0.9);
+      const text = { fontFamily: FONT_TITLE, color: '#ffffff', stroke: '#10201a', strokeThickness: 5, align: 'center' };
+      const g = this.add.text(0, caption ? -8 : 0, glyph, { ...text, fontSize: caption ? '20px' : '24px' }).setOrigin(0.5);
+      const parts: Phaser.GameObjects.GameObject[] = [c, g];
+      if (caption) {
+        parts.push(this.add.text(0, 16, caption, { ...text, fontSize: caption.length > 5 ? '8px' : '10px', color: ring, strokeThickness: 4 }).setOrigin(0.5));
+      }
+      const btn = this.add.container(x, y, parts).setDepth(80);
+      // Hit area a little larger than the disc so fast thumbs still land.
+      c.setInteractive(new Phaser.Geom.Circle(r, r, r + 12), Phaser.Geom.Circle.Contains);
       const press = () => {
         sfx.unlock();
         this.play.controls.setVirtual(action, true);
-        c.setFillStyle(color, 0.5);
+        c.setFillStyle(color, 0.55);
+        btn.setScale(0.92);
         if (action === 'punch') this.advance();
       };
       const release = () => {
         this.play.controls.setVirtual(action, false);
-        c.setFillStyle(0x1b1f1d, 0.45);
+        c.setFillStyle(IDLE, 0.5);
+        btn.setScale(1);
       };
       c.on('pointerdown', press);
       c.on('pointerup', release);
       c.on('pointerout', release);
-      void t;
     };
-    make(64, H - 64, 40, '◀', 'left');
-    make(164, H - 64, 40, '▶', 'right');
-    make(114, H - 158, 34, '▲\nLIFT', 'up');
-    make(250, H - 50, 28, 'RUN', 'sprint');
-    make(W - 70, H - 70, 44, 'Z\nPUNCH', 'punch', 0xffd34a);
-    make(W - 170, H - 54, 38, 'X\nKICK', 'kick', 0x6ee7ff);
-    make(W - 110, H - 168, 32, 'LEG\nDAY', 'legday', 0xff8a3d);
-    make(W - 210, H - 150, 30, 'S\nFLEX', 'flex', 0xffe14d);
+    // Left thumb: arrow-key cross. ▲ sits between ◀ and ▶; RUN next to ▶ for the run combo.
+    make(76, H - 80, 46, '◀', '', 'left');
+    make(196, H - 80, 46, '▶', '', 'right');
+    make(136, H - 178, 42, '▲', 'LIFT', 'up');
+    make(286, H - 64, 32, '»', 'RUN', 'sprint', 0x9be89b);
+    // Right thumb: fight. Punch sits where the thumb rests.
+    make(W - 84, H - 84, 50, 'Z', 'PUNCH', 'punch', 0xffd34a);
+    make(W - 202, H - 84, 44, 'X', 'KICK', 'kick', 0x6ee7ff);
+    make(W - 84, H - 200, 42, '▼', 'LEG DAY', 'legday', 0xff8a3d);
+    make(W - 202, H - 200, 40, 'S', 'FLEX', 'flex', 0xd59bff);
   }
 }

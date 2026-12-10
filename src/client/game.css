@@ -463,3 +463,70 @@ kbd {
 .hint-save:empty {
   display: none;
 }
+
+/* ---------- Phones: play sideways ---------- */
+.rotate {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 32, 26, 0.82);
+  }
+}
+
+.rotate button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rotate b {
+  font-size: 16px;
+}
+
+.rotate span:last-child {
+  font-size: 13px;
+  color: #cfe8d6;
+}
+
+.rotate-icon {
+  font-size: 34px;
+  line-height: 1;
+  animation: turn 1.8s ease-in-out infinite;
+}
+
+@keyframes turn {
+  0%,
+  30% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* Sideways phone without fullscreen: the game takes the whole screen height. */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
+  .nav-wrap {
+    position: static;
+  }
+  #app {
+    max-height: calc(100dvh - 12px);
+    border-radius: 10px;
+  }
+}

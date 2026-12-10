@@ -1211,10 +1211,13 @@ export class PlayScene extends Phaser.Scene {
   private updateHazards(now: number): void {
     const hero = this.hero;
     if (!hero.alive) return;
+    // Spikes only hurt the feet, and only the solid middle of the spike strip
+    // counts, so a normal walking jump clears them with room to spare.
     const hb = hero.hurtbox();
+    const feet = new Phaser.Geom.Rectangle(hero.x - 14, hb.y, 28, hb.height);
     for (const t of this.thorns) {
-      const r = new Phaser.Geom.Rectangle(t.x - 56, t.y - 40, 112, 40);
-      if (Phaser.Geom.Intersects.RectangleToRectangle(r, hb) && now > hero.invulnUntil) {
+      const r = new Phaser.Geom.Rectangle(t.x - 42, t.y - 30, 84, 30);
+      if (Phaser.Geom.Intersects.RectangleToRectangle(r, feet) && now > hero.invulnUntil) {
         if (hero.takeHit(8 * this.phaseDef.dmgScale, t.x)) {
           hero.body.setVelocityY(-520);
           if (this.loud && Math.random() < 0.5) this.say('chad', Phaser.Utils.Array.GetRandom(L2_HAZARD));

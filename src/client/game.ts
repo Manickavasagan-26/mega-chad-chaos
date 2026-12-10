@@ -85,9 +85,29 @@ async function boot(): Promise<void> {
 /** Landing-page extras around the canvas: fullscreen button and live GitHub star count. */
 function setupPage(): void {
   const app = document.getElementById('app');
+  const touch = window.matchMedia('(pointer: coarse)');
+  // Phones play sideways: full screen, then lock to landscape where the browser allows it.
+  const playLandscape = async () => {
+    try {
+      if (!document.fullscreenElement) await app?.requestFullscreen?.();
+    } catch {
+      /* iPhone Safari has no element fullscreen; the rotate prompt stays until the phone turns. */
+    }
+    try {
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+    } catch {
+      /* lock is only allowed in fullscreen on some browsers */
+    }
+  };
+  document.querySelector('[data-landscape]')?.addEventListener('click', () => void playLandscape());
   document.querySelector('[data-fullscreen]')?.addEventListener('click', () => {
     if (document.fullscreenElement) void document.exitFullscreen();
+    else if (touch.matches) void playLandscape();
     else void app?.requestFullscreen?.();
+  });
+  // Turned sideways without fullscreen: bring the whole game into view.
+  window.matchMedia('(orientation: landscape) and (pointer: coarse)').addEventListener('change', (e) => {
+    if (e.matches && !document.fullscreenElement) app?.scrollIntoView({ block: 'center' });
   });
 
   const starEl = document.querySelector<HTMLElement>('[data-stars]');

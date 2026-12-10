@@ -52,7 +52,7 @@ The jokes are cheeky, but never mean about *who* someone is. He only makes fun o
 | 🌲 **2 levels, 5 stages** | 3 forests, then a mountain and its snowy top |
 | 👹 **2 bosses** | **Dark Giga Chad** stomps the ground. **The Hunter** swings an axe and jumps across the screen |
 | 🥊 **Lots of moves** | Punches, kicks, charged power moves, throwing crates and the big **Leg Day** jump |
-| 🔋 **Power bar** | Every move uses power. Eat rice 🍚, bananas 🍌 or meat 🍖 to fill it up |
+| 🔋 **Power bar** | Power moves, combo shots and running use power. Normal punches and kicks are free. Eat rice 🍚, bananas 🍌 or meat 🍖 to fill it up |
 | 🎤 **Chad's jokes** | He reacts to what you do: pressing buttons too fast, getting hit, standing still… |
 | 🕵️ **Secret codes** | Chad drops hints. Use them and he teases you for it |
 | 🏆 **Leaderboard** | Your best score is saved on Reddit |
